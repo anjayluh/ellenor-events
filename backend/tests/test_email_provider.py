@@ -1,9 +1,11 @@
+import sys
+from types import SimpleNamespace
 from uuid import uuid4
 
 import httpx
 
 from app.core.config import settings
-from app.services.email_provider import EmailDeliveryError, ResendEmailProvider, get_email_provider
+from app.services.email_provider import EmailDeliveryError, GmailSmtpProvider, ResendEmailProvider, get_email_provider
 from app.services.email_service import text_to_html
 
 
@@ -81,3 +83,74 @@ def test_resend_provider_fails_closed_without_key():
         assert "not configured" in str(exc)
     else:
         raise AssertionError("Resend delivery must require an API key")
+
+
+def test_gmail_provider_builds_branded_message_without_network(monkeypatch):
+    monkeypatch.setattr(settings, "smtp_username", "ellenoreventsug@gmail.com")
+    monkeypatch.setattr(settings, "smtp_password", "app-password")
+    monkeypatch.setattr(settings, "email_from_name", "Ellenor Events")
+    monkeypatch.setattr(settings, "email_from_address", "ellenoreventsug@gmail.com")
+    provider = GmailSmtpProvider()
+    captured = {}
+
+    async def fake_send(message):
+        captured["message"] = message
+
+    monkeypatch.setattr(provider, "_send_async", fake_send)
+    notification_id = uuid4()
+    result = provider.send(
+        notification_id=notification_id,
+        recipient="qa@example.com",
+        subject="Welcome",
+        text_body="Hello",
+        html_body="<p>Hello</p>",
+    )
+
+    assert result.accepted is True
+    assert result.provider_message_id == f"smtp-{notification_id}"
+    assert captured["message"]["From"] == "Ellenor Events <ellenoreventsug@gmail.com>"
+    assert captured["message"]["To"] == "qa@example.com"
+    assert captured["message"]["Message-ID"] == f"<{notification_id}@ellenor.events>"
+
+
+def test_gmail_provider_uses_starttls_and_certificate_validation(monkeypatch):
+    monkeypatch.setattr(settings, "smtp_username", "ellenoreventsug@gmail.com")
+    monkeypatch.setattr(settings, "smtp_password", "app-password")
+    captured = {}
+
+    async def fake_send(message, **kwargs):
+        captured.update(kwargs)
+
+    monkeypatch.setitem(sys.modules, "aiosmtplib", SimpleNamespace(send=fake_send))
+    GmailSmtpProvider().send(
+        notification_id=uuid4(),
+        recipient="qa@example.com",
+        subject="Welcome",
+        text_body="Hello",
+        html_body="<p>Hello</p>",
+    )
+
+    assert captured["hostname"] == "smtp.gmail.com"
+    assert captured["port"] == 587
+    assert captured["start_tls"] is True
+    assert captured["validate_certs"] is True
+
+
+def test_gmail_provider_requires_server_credentials(monkeypatch):
+    monkeypatch.setattr(settings, "smtp_username", None)
+    monkeypatch.setattr(settings, "smtp_password", None)
+    monkeypatch.setattr(settings, "email_from_address", None)
+
+    try:
+        GmailSmtpProvider().send(
+            notification_id=uuid4(),
+            recipient="qa@example.com",
+            subject="Welcome",
+            text_body="Hello",
+            html_body="<p>Hello</p>",
+        )
+    except EmailDeliveryError as exc:
+        assert exc.retryable is False
+        assert "not configured" in str(exc)
+    else:
+        raise AssertionError("Gmail delivery must require server credentials")

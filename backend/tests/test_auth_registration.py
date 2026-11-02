@@ -2,8 +2,8 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from app.schemas.auth import RegisterRequest
-from app.services.auth_service import register_with_supabase_password
+from app.schemas.auth import PasswordResetRequest, RegisterRequest
+from app.services.auth_service import register_with_supabase_password, request_supabase_password_reset
 
 
 class ErrorResponse:
@@ -85,3 +85,102 @@ def test_registration_uses_configured_frontend_confirmation_url(db_session, monk
         )
 
     assert captured_url == "https://example.supabase.co/auth/v1/signup?redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Flogin"
+
+
+def test_registration_uses_allowed_request_origin_for_local_development(db_session, monkeypatch):
+    from app.core.config import settings
+
+    captured_url = ""
+
+    def post(*args, **kwargs):
+        nonlocal captured_url
+        captured_url = args[0]
+        return RejectedResponse({"msg": "User already registered"})
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "frontend_url", "https://ellenor-events.vercel.app")
+    monkeypatch.setattr(settings, "auth_allowed_redirect_origins", "http://localhost:3000,https://ellenor-events.vercel.app")
+    monkeypatch.setattr(settings, "auth_confirmation_redirect_url", None)
+    monkeypatch.setattr("app.services.auth_service.httpx.post", post)
+
+    with pytest.raises(HTTPException):
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+            request_origin="http://localhost:3000",
+        )
+
+    assert "redirect_to=http%3A%2F%2Flocalhost%3A3000%2Flogin" in captured_url
+
+
+def test_unapproved_registration_origin_uses_safe_fallback(db_session, monkeypatch):
+    from app.core.config import settings
+
+    captured_url = ""
+
+    def post(*args, **kwargs):
+        nonlocal captured_url
+        captured_url = args[0]
+        return RejectedResponse({"msg": "User already registered"})
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "frontend_url", "https://ellenor-events.vercel.app")
+    monkeypatch.setattr(settings, "auth_allowed_redirect_origins", "http://localhost:3000,https://ellenor-events.vercel.app")
+    monkeypatch.setattr(settings, "auth_confirmation_redirect_url", None)
+    monkeypatch.setattr("app.services.auth_service.httpx.post", post)
+
+    with pytest.raises(HTTPException):
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+            request_origin="https://untrusted.example",
+        )
+
+    assert "redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Flogin" in captured_url
+
+
+def test_password_reset_uses_allowed_request_origin(monkeypatch):
+    from app.core.config import settings
+
+    captured_url = ""
+
+    def post(*args, **kwargs):
+        nonlocal captured_url
+        captured_url = args[0]
+        return httpx.Response(200, json={}, request=httpx.Request("POST", args[0]))
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "frontend_url", "https://ellenor-events.vercel.app")
+    monkeypatch.setattr(settings, "auth_allowed_redirect_origins", "http://localhost:3000,https://ellenor-events.vercel.app")
+    monkeypatch.setattr("app.services.auth_service.httpx.post", post)
+
+    request_supabase_password_reset(
+        PasswordResetRequest(email="person@example.com"),
+        request_origin="http://localhost:3000",
+    )
+
+    assert "redirect_to=http%3A%2F%2Flocalhost%3A3000%2Freset-password" in captured_url
+
+
+def test_password_reset_without_origin_uses_production_fallback(monkeypatch):
+    from app.core.config import settings
+
+    captured_url = ""
+
+    def post(*args, **kwargs):
+        nonlocal captured_url
+        captured_url = args[0]
+        return httpx.Response(200, json={}, request=httpx.Request("POST", args[0]))
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "frontend_url", "https://ellenor-events.vercel.app")
+    monkeypatch.setattr(settings, "auth_allowed_redirect_origins", "http://localhost:3000,https://ellenor-events.vercel.app")
+    monkeypatch.setattr("app.services.auth_service.httpx.post", post)
+
+    request_supabase_password_reset(PasswordResetRequest(email="person@example.com"))
+
+    assert "redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Freset-password" in captured_url

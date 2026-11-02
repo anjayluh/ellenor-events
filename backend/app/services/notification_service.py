@@ -158,7 +158,11 @@ def _persist_delivery_result(db: Session, notification_id: UUID, result: EmailDe
         if result.accepted:
             mark_notification_sent(notification)
         else:
-            mark_notification_failed(notification, result.error or "Email provider rejected the message")
+            mark_notification_failed(
+                notification,
+                result.error or "Email provider rejected the message",
+                retryable=result.retryable,
+            )
         notification.provider_payload = payload
         db.flush()
 
@@ -186,7 +190,7 @@ def deliver_notification(db: Session, notification: Notification | PreparedNotif
             html_body=str(provider_payload.get("html") or ""),
         )
     except EmailDeliveryError as exc:
-        result = EmailDeliveryResult(accepted=False, error=str(exc))
+        result = EmailDeliveryResult(accepted=False, error=str(exc), retryable=exc.retryable)
     _persist_delivery_result(db, notification_id, result)
     return result
 
@@ -233,10 +237,10 @@ def queue_project_notification(
     return notifications
 
 
-def mark_notification_failed(notification: Notification, error: str) -> Notification:
+def mark_notification_failed(notification: Notification, error: str, *, retryable: bool = True) -> Notification:
     notification.attempts = (notification.attempts or 0) + 1
     notification.last_error = error
-    if notification.attempts >= notification.max_attempts:
+    if not retryable or notification.attempts >= notification.max_attempts:
         notification.status = "failed"
         notification.next_retry_at = None
     else:

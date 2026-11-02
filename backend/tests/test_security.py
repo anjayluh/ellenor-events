@@ -151,3 +151,37 @@ def test_production_frontend_url_cannot_point_to_localhost():
     )
 
     assert "frontend_url_points_to_localhost" in settings.deployment_config_errors
+
+
+def test_production_gmail_requires_server_credentials():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url="postgresql://postgres:postgres@db.example.supabase.co:5432/postgres",
+        auth_provider="supabase",
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="anon-key",
+        frontend_url="https://ellenor-events.vercel.app",
+        email_provider="gmail",
+        smtp_username=None,
+        smtp_password=None,
+        email_from_address=None,
+    )
+
+    assert "smtp_username_missing" in settings.deployment_config_errors
+    assert "smtp_password_missing" in settings.deployment_config_errors
+
+
+def test_auth_redirect_origin_must_be_allowlisted():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        frontend_url="https://ellenor-events.vercel.app",
+        auth_allowed_redirect_origins="http://localhost:3000",
+    )
+
+    assert settings.auth_redirect_url("/login", "http://localhost:3000") == "http://localhost:3000/login"
+    assert settings.auth_redirect_url("/login", "https://untrusted.example") == "https://ellenor-events.vercel.app/login"

@@ -62,12 +62,18 @@ Top-level rewrites route backend API paths to the `backend` service and all othe
 | `JWT_ALGORITHM` | Production, Preview | Use `HS256` unless the auth strategy changes. |
 | `FRONTEND_URL` | Production, Preview | Canonical Vercel deployment URL for links and CORS allow-listing. |
 | `AUTH_CONFIRMATION_REDIRECT_URL` | Production, Preview | Optional email-confirmation return URL; defaults to `<FRONTEND_URL>/login`. |
+| `AUTH_ALLOWED_REDIRECT_ORIGINS` | Production, Preview | Comma-separated exact browser origins allowed for signup confirmation and password-reset returns. |
 | `CORS_ORIGINS` | Production, Preview | Comma-separated production and preview frontend origins, if cross-origin access is needed. |
-| `EMAIL_PROVIDER` | Production, Preview | Use `resend` when email notifications are enabled. |
+| `EMAIL_PROVIDER` | Production, Preview | Use `gmail` with SMTP credentials or `resend`; use `mock` only outside production. |
 | `RESEND_API_KEY` | Production, Preview | Required only when sending email through Resend. |
 | `RESEND_FROM_EMAIL` | Production, Preview | Verified sender identity, for example `Ellenor Events <noreply@your-domain.com>`. |
 | `RESEND_API_BASE_URL` | Production, Preview | Keep `https://api.resend.com` unless using a tested compatible endpoint. |
-| `EMAIL_DELIVERY_TIMEOUT_SECONDS` | Production, Preview | Provider request timeout; `10` is the recommended starting value. |
+| `SMTP_HOST` / `SMTP_PORT` | Production, Preview | Gmail SMTP defaults: `smtp.gmail.com` and `587`. |
+| `SMTP_USERNAME` | Production, Preview | Dedicated server-side Gmail sender account. |
+| `SMTP_PASSWORD` | Production, Preview | Server-side Google app password, never the normal account password. |
+| `SMTP_USE_TLS` | Production, Preview | Keep `true` for certificate-validated STARTTLS. |
+| `EMAIL_FROM_NAME` / `EMAIL_FROM_ADDRESS` | Production, Preview | Sender presentation for Gmail, for example `Ellenor Events` and `ellenoreventsug@gmail.com`. |
+| `EMAIL_DELIVERY_TIMEOUT_SECONDS` | Production, Preview | Provider request timeout; `15` seconds is the recommended starting value. |
 | `WHATSAPP_MODE` | Production, Preview | Use `manual_links` unless WhatsApp Cloud API sending is enabled. |
 | `WHATSAPP_CLOUD_API_TOKEN` | Production, Preview | Optional until WhatsApp Cloud API sending is enabled. |
 | `WHATSAPP_PHONE_NUMBER_ID` | Production, Preview | Optional until WhatsApp Cloud API sending is enabled. |
@@ -86,7 +92,7 @@ For Vercel deployments, configure one server-side database URL for the backend s
 
 ## 5. Billing Provider Setup
 
-Use `PAYMENT_PROVIDER=mock` for controlled QA before the Flutterwave account is ready. The mock provider still uses the normal checkout, webhook, payment verification, subscription, entitlement, and event-access flow; it must not be used when `ENVIRONMENT=production`.
+Use `PAYMENT_PROVIDER=mock` for controlled QA before the Flutterwave account is ready. For email QA, use `EMAIL_PROVIDER=mock` in automated tests or a dedicated Gmail SMTP account outside production. Production rejects the mock email provider and fails readiness when Gmail or Resend credentials are missing.
 
 To activate Flutterwave later:
 

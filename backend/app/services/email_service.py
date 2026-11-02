@@ -71,9 +71,12 @@ def meeting_notification_copy(action: str, meeting_title: str) -> tuple[str, str
 
 
 def build_resend_email_payload(contact: str | None, subject: str, body: str) -> dict[str, str | None]:
+    sender = settings.resend_from_email
+    if settings.email_provider == "gmail":
+        sender = settings.email_from_address or settings.smtp_username
     return {
         "provider": settings.email_provider,
-        "from": settings.resend_from_email,
+        "from": sender,
         "to": contact,
         "subject": subject,
         "body": body,

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -29,13 +30,21 @@ class Settings(BaseSettings):
     allow_dev_auth_headers: bool = False
     frontend_url: str = "http://localhost:3000"
     auth_confirmation_redirect_url: str | None = None
+    auth_allowed_redirect_origins: str | None = None
     cors_origins: str | None = None
     whatsapp_mode: str = "manual_links"
     email_provider: str = "resend"
     resend_api_key: str | None = None
     resend_from_email: str = "Ellenor Events <noreply@ellenor.events>"
     resend_api_base_url: str = "https://api.resend.com"
-    email_delivery_timeout_seconds: float = 10
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_use_tls: bool = True
+    email_from_name: str = "Ellenor Events"
+    email_from_address: str | None = None
+    email_delivery_timeout_seconds: float = 15
     whatsapp_cloud_api_token: str | None = None
     whatsapp_phone_number_id: str | None = None
     notification_max_attempts: int = 3
@@ -62,6 +71,36 @@ class Settings(BaseSettings):
         if self.cors_origins:
             origins.extend(origin.strip() for origin in self.cors_origins.split(",") if origin.strip())
         return list(dict.fromkeys(origins))
+
+    @staticmethod
+    def normalize_origin(value: str | None) -> str | None:
+        if not value:
+            return None
+        parsed = urlsplit(value.strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return None
+        if parsed.path not in {"", "/"} or parsed.query or parsed.fragment or parsed.username or parsed.password:
+            return None
+        return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+    @property
+    def allowed_auth_redirect_origins(self) -> list[str]:
+        candidates = [self.frontend_url, self.auth_confirmation_redirect_url]
+        if self.auth_allowed_redirect_origins:
+            candidates.extend(self.auth_allowed_redirect_origins.split(","))
+        origins = [self.normalize_origin(candidate) for candidate in candidates]
+        return list(dict.fromkeys(origin for origin in origins if origin))
+
+    def auth_redirect_url(self, route: str, request_origin: str | None = None, fallback_url: str | None = None) -> str:
+        origin = self.normalize_origin(request_origin)
+        if origin in self.allowed_auth_redirect_origins:
+            return f"{origin}{route}"
+        fallback = fallback_url or f"{self.frontend_url.rstrip('/')}{route}"
+        fallback_parts = urlsplit(fallback)
+        fallback_origin = self.normalize_origin(f"{fallback_parts.scheme}://{fallback_parts.netloc}")
+        if not fallback_origin or fallback_origin not in self.allowed_auth_redirect_origins:
+            raise RuntimeError("Auth redirect URL is not configured with an allowed frontend origin")
+        return fallback
 
     @property
     def uses_remote_supabase_auth(self) -> bool:
@@ -147,12 +186,23 @@ class Settings(BaseSettings):
             errors.append("Supabase anon key is missing")
         if self.is_production and self.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
             errors.append("frontend URL points to localhost")
+        if self.is_production and any(origin.startswith(("http://localhost", "http://127.0.0.1")) for origin in self.allowed_auth_redirect_origins):
+            errors.append("auth redirect origins include localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock payment provider is not allowed in production")
         if self.is_production and self.email_provider == "mock":
             errors.append("mock email provider is not allowed in production")
         if self.is_production and self.email_provider == "resend" and not self.resend_api_key:
             errors.append("Resend email provider key is missing")
+        if self.email_provider not in {"mock", "resend", "gmail"}:
+            errors.append("email provider is unsupported")
+        if self.is_production and self.email_provider == "gmail":
+            if not self.smtp_username:
+                errors.append("SMTP username is missing")
+            if not self.smtp_password:
+                errors.append("SMTP password is missing")
+            if not (self.email_from_address or self.smtp_username):
+                errors.append("email sender address is missing")
         if errors:
             raise RuntimeError(
                 "Invalid deployment configuration: "
@@ -173,12 +223,23 @@ class Settings(BaseSettings):
             errors.append("supabase_anon_key_missing")
         if self.is_production and self.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
             errors.append("frontend_url_points_to_localhost")
+        if self.is_production and any(origin.startswith(("http://localhost", "http://127.0.0.1")) for origin in self.allowed_auth_redirect_origins):
+            errors.append("auth_redirect_origins_include_localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock_payment_provider_in_production")
         if self.is_production and self.email_provider == "mock":
             errors.append("mock_email_provider_in_production")
         if self.is_production and self.email_provider == "resend" and not self.resend_api_key:
             errors.append("resend_api_key_missing")
+        if self.email_provider not in {"mock", "resend", "gmail"}:
+            errors.append("email_provider_unsupported")
+        if self.is_production and self.email_provider == "gmail":
+            if not self.smtp_username:
+                errors.append("smtp_username_missing")
+            if not self.smtp_password:
+                errors.append("smtp_password_missing")
+            if not (self.email_from_address or self.smtp_username):
+                errors.append("email_from_address_missing")
         return errors
 
     @property
@@ -191,7 +252,7 @@ class Settings(BaseSettings):
 
     @property
     def signup_confirmation_redirect_url(self) -> str:
-        return self.auth_confirmation_redirect_url or f"{self.frontend_url.rstrip('/')}/login"
+        return self.auth_redirect_url("/login", fallback_url=self.auth_confirmation_redirect_url)
 
 
 @lru_cache

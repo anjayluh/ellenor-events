@@ -56,12 +56,16 @@ def supabase_auth_url(path: str) -> str:
     return f"{supabase_url.rstrip('/')}/auth/v1/{path.lstrip('/')}"
 
 
-def password_reset_redirect_url() -> str:
-    return f"{settings.frontend_url.rstrip('/')}/reset-password"
+def password_reset_redirect_url(request_origin: str | None = None) -> str:
+    return settings.auth_redirect_url("/reset-password", request_origin=request_origin)
 
 
-def signup_confirmation_redirect_url() -> str:
-    return settings.signup_confirmation_redirect_url
+def signup_confirmation_redirect_url(request_origin: str | None = None) -> str:
+    return settings.auth_redirect_url(
+        "/login",
+        request_origin=request_origin,
+        fallback_url=settings.auth_confirmation_redirect_url,
+    )
 
 
 def upsert_public_user_from_supabase_auth(db: Session, auth_user: dict, name: str | None = None) -> User:
@@ -98,13 +102,17 @@ def serialize_supabase_auth_user(auth_user: dict) -> AuthUser:
     )
 
 
-def register_with_supabase_password(db: Session, payload: RegisterRequest) -> tuple[str, User]:
+def register_with_supabase_password(
+    db: Session,
+    payload: RegisterRequest,
+    request_origin: str | None = None,
+) -> tuple[str, User]:
     request_payload = {
         "email": normalize_email(str(payload.email)),
         "password": payload.password,
         "data": {"name": payload.name} if payload.name else {},
     }
-    signup_url = f"{supabase_auth_url('signup')}?redirect_to={quote(signup_confirmation_redirect_url(), safe='')}"
+    signup_url = f"{supabase_auth_url('signup')}?redirect_to={quote(signup_confirmation_redirect_url(request_origin), safe='')}"
     try:
         response = httpx.post(signup_url, headers=supabase_auth_headers(), json=request_payload, timeout=10)
         response.raise_for_status()
@@ -167,8 +175,8 @@ def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[st
     return access_token, serialize_supabase_auth_user(auth_user)
 
 
-def request_supabase_password_reset(payload: PasswordResetRequest) -> None:
-    redirect_to = quote(password_reset_redirect_url(), safe="")
+def request_supabase_password_reset(payload: PasswordResetRequest, request_origin: str | None = None) -> None:
+    redirect_to = quote(password_reset_redirect_url(request_origin), safe="")
     try:
         response = httpx.post(
             f"{supabase_auth_url('recover')}?redirect_to={redirect_to}",

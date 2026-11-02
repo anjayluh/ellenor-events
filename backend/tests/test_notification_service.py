@@ -73,6 +73,16 @@ def test_notification_failure_marks_failed_at_max_attempts():
     assert notification.next_retry_at is None
 
 
+def test_non_retryable_notification_failure_stops_immediately():
+    notification = Notification(project_id=uuid4(), channel="email", provider="gmail", body="Hello", max_attempts=3)
+
+    mark_notification_failed(notification, "SMTP authentication failed", retryable=False)
+
+    assert notification.status == "failed"
+    assert notification.attempts == 1
+    assert notification.next_retry_at is None
+
+
 def test_notification_sent_clears_retry_state():
     notification = Notification(project_id=uuid4(), channel="email", provider="resend", body="Hello", attempts=1, last_error="timeout")
 

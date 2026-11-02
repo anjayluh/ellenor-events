@@ -9,7 +9,7 @@ Ellenor Events currently has two email paths:
 
 ## Supabase Auth: confirmation email
 
-Configure this in Supabase Authentication → Emails → Confirm sign up when custom SMTP is available.
+Configure this in the correct Supabase project under Authentication → Emails → Confirm sign up when custom SMTP is available. The backend sends an environment-specific `redirect_to` value to Supabase; keep the token-bearing `{{ .ConfirmationURL }}` variable so the link confirms the account before returning to Ellenor Events.
 
 **Subject**
 
@@ -32,6 +32,8 @@ Confirm your Ellenor Events account
 ```
 
 ## Supabase Auth: password reset
+
+Configure this in Supabase Authentication → Emails → Reset password when custom SMTP is available. Keep `{{ .ConfirmationURL }}` here as well; it contains the secure recovery token and uses the redirect selected by the backend.
 
 **Subject**
 

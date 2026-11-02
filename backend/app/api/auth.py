@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -18,9 +18,9 @@ def serialize_auth_token(token: str, user) -> AuthToken:
 
 
 @router.post("/register", response_model=AuthToken, responses={202: {"model": AuthMessage}})
-def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthToken:
+def register(request: Request, payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthToken:
     if settings.auth_provider == "supabase":
-        token, user = register_with_supabase_password(db, payload)
+        token, user = register_with_supabase_password(db, payload, request_origin=request.headers.get("origin"))
         db.commit()
         return serialize_auth_token(token, user)
 
@@ -44,9 +44,9 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthToken:
 
 
 @router.post("/password-reset/request", response_model=AuthMessage)
-def request_password_reset(payload: PasswordResetRequest) -> AuthMessage:
+def request_password_reset(request: Request, payload: PasswordResetRequest) -> AuthMessage:
     if settings.uses_remote_supabase_auth:
-        request_supabase_password_reset(payload)
+        request_supabase_password_reset(payload, request_origin=request.headers.get("origin"))
     return AuthMessage(
         status="ok",
         message="If an account exists for that email, a password reset link has been sent.",

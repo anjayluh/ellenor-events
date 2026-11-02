@@ -8,6 +8,37 @@ Provider acceptance is not the same as inbox delivery. Delivery, bounce, complai
 
 The QA provider is `mock`. It is deterministic and is used by automated tests and local QA only. Production rejects `EMAIL_PROVIDER=mock`.
 
+## Gmail SMTP configuration
+
+Gmail can be used without a paid email platform. Use a dedicated Ellenor Events Gmail account and a Google app password; do not use the account's normal password. Two-step verification must be enabled on that Google account before an app password can be created.
+
+```text
+EMAIL_PROVIDER=gmail
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=ellenoreventsug@gmail.com
+SMTP_PASSWORD=<server-side Google app password>
+SMTP_USE_TLS=true
+EMAIL_FROM_NAME=Ellenor Events
+EMAIL_FROM_ADDRESS=ellenoreventsug@gmail.com
+EMAIL_DELIVERY_TIMEOUT_SECONDS=15
+```
+
+The SMTP password is server-only. Do not put it in `NEXT_PUBLIC_*` variables, frontend code, source control, screenshots, or chat messages. Gmail applies its own sending limits; this is suitable for early controlled delivery, not a high-volume campaign sender. The application uses STARTTLS on port 587 and validates the server certificate.
+
+Authentication failures and permanent SMTP rejections fail without automatic retries; temporary connection failures use the existing bounded notification retry limit. Each notification also receives a deterministic `Message-ID` and is not sent again after the application records it as sent.
+
+## Auth redirect configuration
+
+Signup confirmation and password-reset links use the browser's exact allowed origin, so local signups return to the local login page and deployed signups return to the deployed login page. Configure the backend with the origins that are genuinely in use:
+
+```text
+FRONTEND_URL=https://ellenor-events.vercel.app
+AUTH_ALLOWED_REDIRECT_ORIGINS=https://ellenor-events.vercel.app,http://localhost:3000
+```
+
+The backend rejects unapproved origins and falls back to `FRONTEND_URL`; it does not trust arbitrary host or forwarded-header values. Add the same exact URLs to Supabase Auth's allowed redirect URL list in the correct project.
+
 ## Resend configuration
 
 The production provider is Resend:
@@ -35,13 +66,13 @@ Official references:
 
 ## Environment and deployment
 
-Set the variables above in the backend deployment environment only, then redeploy the backend. Keep QA/preview on `EMAIL_PROVIDER=mock` unless a verified non-production sender is intentionally configured. Set `EMAIL_PROVIDER=resend` only when the Resend key and sender are ready.
+Set the variables above in the backend deployment environment only, then redeploy the backend. Keep automated tests on `EMAIL_PROVIDER=mock`. For local/QA Gmail testing, use a dedicated test Gmail account and app password. In production, set `EMAIL_PROVIDER=gmail` only after the server-side SMTP credentials are ready, or use `EMAIL_PROVIDER=resend` after its key and sender are ready. Production rejects `mock` and rejects either live provider when its required credentials are missing.
 
 If the key is missing or Resend rejects a message, the API records a failed/retry-scheduled notification and returns a clear delivery error. It does not report the message as sent.
 
 ## Safe QA
 
-Use `EMAIL_PROVIDER=mock` outside production. Invite creation, guest RSVP invitation, and meeting notification routes all use the normal notification lifecycle while the mock provider returns a deterministic message ID. Tests never call Resend.
+Use `EMAIL_PROVIDER=mock` for automated tests and non-delivery local development. Invite creation, guest RSVP invitation, and meeting notification routes still use the normal notification lifecycle while the mock provider returns a deterministic message ID. Tests never call Gmail or Resend.
 
 ## Controlled production verification
 
@@ -49,18 +80,19 @@ After configuring a verified sender, send one invitation to a recipient who has 
 
 1. The API response succeeds.
 2. The notification record is `sent` with a provider message ID.
-3. Resend shows the message as accepted and, where available, delivered.
+3. Gmail SMTP accepts the message, or Resend shows it as accepted and, where available, delivered.
 4. The recipient mailbox receives the message and the links open the deployed application.
 
 Do not treat an accepted API response as proof of inbox placement. Inspect spam/junk classification and provider delivery events separately.
 
 ## Remaining setup actions
 
-1. Create or access the Ellenor Events Resend account.
-2. Verify the actual sending domain and publish the exact SPF/DKIM records shown by Resend.
-3. Review DMARC with the domain owner.
-4. Create a restricted server-side API key.
-5. Configure the variables in the backend deployment environment.
-6. Perform one controlled real-recipient test.
+1. If using Gmail, enable two-step verification and create an app password for the dedicated sending account.
+2. Configure the Gmail variables in the backend deployment environment, or complete the Resend domain/key setup below.
+3. Configure the Supabase Auth allowed redirect URLs and branded templates in the correct Supabase project.
+4. Configure the variables in the backend deployment environment and redeploy.
+5. Perform one controlled real-recipient test.
+
+For Resend, create or access the Ellenor Events account, verify the actual sending domain, publish the exact SPF/DKIM records shown by Resend, review DMARC with the domain owner, and create a restricted server-side API key.
 
 Until these actions are complete, the application code is delivery-ready but real outbound email is not configured or verified.
