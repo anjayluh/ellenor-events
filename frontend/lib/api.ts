@@ -33,6 +33,8 @@ function userFacingMessage(status: number, detail: unknown): string {
   if (normalized.includes("not confirmed") || normalized.includes("email address is not confirmed") || normalized.includes("confirm the email")) {
     return "Your account is not confirmed yet. Check the email address you signed up with for the confirmation link, then return here to sign in.";
   }
+  if (normalized.includes("suspended")) return "This account is currently paused. Please contact Ellenor Events support for help.";
+  if (normalized.includes("no longer active") || normalized.includes("account is not active")) return "This Ellenor Events account is no longer active.";
   if (status === 401 || normalized.includes("bearer token") || normalized.includes("invalid bearer")) return "Please sign in to continue.";
   if (status === 403 && (normalized.includes("admin") || normalized.includes("staff"))) return "This area is available to Ellenor Events team members only.";
   if (normalized.includes("not a member") || normalized.includes("not available to this account")) return "You do not have access to this event.";

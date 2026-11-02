@@ -66,6 +66,8 @@ def list_projects(current_user: CurrentUser = Depends(get_current_user), db: Ses
 
 @router.post("", response_model=ProjectRead)
 def create_project(payload: ProjectCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    if getattr(current_user, "account_type", "EVENT_OWNER") != "EVENT_OWNER":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Service provider accounts cannot create event-owner workspaces.")
     if settings.uses_remote_supabase_auth and db.get_bind().dialect.name == "postgresql":
         try:
             project_id = db.execute(

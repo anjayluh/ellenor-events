@@ -15,7 +15,7 @@ from app.models.customer_account import AccountEntitlement, CustomerAccount, Cus
 from app.models.project import Project
 from app.models.staff_member import StaffMember
 from app.models.user import User
-from app.schemas.admin import AdminPermissionGrant, AuditLogRead, CustomerAccountAdminRead, StaffMemberRead, UserAdminRead
+from app.schemas.admin import AdminPermissionGrant, AuditLogRead, CustomerAccountAdminRead, StaffMemberRead, UserAdminRead, UserStatusUpdate
 from app.schemas.billing import (
     CustomerSubscriptionRead,
     MarketingAccessTokenCreate,
@@ -164,6 +164,31 @@ def list_users(staff_member: StaffMember = Depends(require_users_view), db: Sess
     write_audit_log(db, "admin.users_viewed", actor_user_id=staff_member.user_id)
     db.commit()
     return db.query(User).order_by(User.created_at.desc()).limit(250).all()
+
+
+@router.patch("/users/{user_id}/status", response_model=UserAdminRead)
+def update_user_status(
+    user_id: UUID,
+    payload: UserStatusUpdate,
+    current_user: CurrentUser = Depends(get_current_user),
+    staff_member: StaffMember = Depends(require_users_manage),
+    db: Session = Depends(get_db),
+):
+    if payload.status not in {"ACTIVE", "SUSPENDED"}:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="User status must be ACTIVE or SUSPENDED")
+    if user_id == current_user.id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You cannot suspend your own admin session")
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    target_staff = db.query(StaffMember).filter(StaffMember.user_id == user_id, StaffMember.status == "active").first()
+    if target_staff and target_staff.role == "SUPER_ADMIN" and staff_member.role != "SUPER_ADMIN":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a super admin can change another super admin's status")
+    user.status = payload.status
+    write_audit_log(db, "admin.user_status_updated", actor_user_id=current_user.id, metadata={"target_user_id": str(user_id), "status": payload.status})
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.get("/staff", response_model=list[StaffMemberRead])

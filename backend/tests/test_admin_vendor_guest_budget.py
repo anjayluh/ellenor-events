@@ -83,6 +83,7 @@ def test_guest_invites_are_event_rsvp_records_not_project_members(client, db_ses
 def test_vendor_profile_marketplace_booking_and_payments(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     vendor = create_user(db_session, name="Vendor", email="vendor@example.com")
+    vendor.account_type = "SERVICE_PROVIDER"
     project = create_project_with_member(db_session, owner, title="Vendor Wedding")
     db_session.commit()
 

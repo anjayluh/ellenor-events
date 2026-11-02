@@ -4,8 +4,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.db.session import get_db
-from app.schemas.auth import AuthMessage, AuthToken, AuthUser, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
-from app.services.auth_service import confirm_supabase_password_reset, get_or_create_local_user, login_with_supabase_password, register_with_supabase_password, request_supabase_password_reset
+from app.models.user import User
+from app.schemas.auth import AuthMessage, AuthToken, AuthUser, ConfirmationResendRequest, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
+from app.api.dependencies import CurrentUser, get_current_user, trusted_backend_write
+from app.services.auth_service import confirm_supabase_password_reset, delete_supabase_auth_user, get_or_create_local_user, login_with_supabase_password, register_with_supabase_password, request_supabase_password_reset, resend_signup_confirmation, soft_delete_local_user
 
 router = APIRouter()
 
@@ -13,7 +15,7 @@ router = APIRouter()
 def serialize_auth_token(token: str, user) -> AuthToken:
     return AuthToken(
         access_token=token,
-        user=AuthUser(id=user.id, name=user.name, phone=user.phone, email=user.email),
+        user=AuthUser(id=user.id, name=user.name, phone=user.phone, email=user.email, account_type=user.account_type, status=user.status),
     )
 
 
@@ -24,7 +26,7 @@ def register(request: Request, payload: RegisterRequest, db: Session = Depends(g
         db.commit()
         return serialize_auth_token(token, user)
 
-    user = get_or_create_local_user(db, str(payload.email), name=payload.name)
+    user = get_or_create_local_user(db, str(payload.email), name=payload.name, account_type=payload.account_type)
     token = create_access_token(user.id, extra_claims={"auth_provider": "local_dev"})
     db.commit()
     return serialize_auth_token(token, user)
@@ -33,14 +35,32 @@ def register(request: Request, payload: RegisterRequest, db: Session = Depends(g
 @router.post("/login", response_model=AuthToken)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthToken:
     if settings.auth_provider == "supabase":
-        token, user = login_with_supabase_password(db, payload)
+        token, local_user, auth_user = login_with_supabase_password(db, payload)
         db.commit()
-        return serialize_auth_token(token, user)
+        auth_user.account_type = local_user.account_type
+        auth_user.status = local_user.status
+        return AuthToken(access_token=token, user=auth_user)
 
     user = get_or_create_local_user(db, str(payload.email))
     token = create_access_token(user.id, extra_claims={"auth_provider": "local_dev"})
     db.commit()
     return serialize_auth_token(token, user)
+
+
+@router.post("/confirmation/resend", response_model=AuthMessage)
+def resend_confirmation(request: Request, payload: ConfirmationResendRequest, db: Session = Depends(get_db)) -> AuthMessage:
+    if settings.auth_provider == "supabase":
+        resend_signup_confirmation(
+            db,
+            payload,
+            request_origin=request.headers.get("origin"),
+            request_ip=request.client.host if request.client else None,
+        )
+        db.commit()
+    return AuthMessage(
+        status="ok",
+        message="If this email has an account awaiting confirmation, a new confirmation link has been sent. Check your inbox and spam folder.",
+    )
 
 
 @router.post("/password-reset/request", response_model=AuthMessage)
@@ -58,3 +78,19 @@ def confirm_password_reset(payload: PasswordResetConfirm) -> AuthMessage:
     if settings.uses_remote_supabase_auth:
         confirm_supabase_password_reset(payload)
     return AuthMessage(status="ok", message="Password updated. You can now sign in with the new password.")
+
+
+@router.delete("/me", response_model=AuthMessage)
+def delete_my_account(current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> AuthMessage:
+    user = db.query(User).filter(User.id == current_user.id).first()
+    if not user:
+        return AuthMessage(status="ok", message="Your account is already inactive.")
+    if settings.auth_provider == "supabase":
+        with trusted_backend_write(db):
+            user.status = "DELETION_PENDING"
+            db.commit()
+        delete_supabase_auth_user(current_user.id)
+    with trusted_backend_write(db):
+        soft_delete_local_user(db, user)
+    db.commit()
+    return AuthMessage(status="ok", message="Your Ellenor Events account has been closed. Your event history remains protected for record-keeping.")

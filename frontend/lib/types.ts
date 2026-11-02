@@ -118,6 +118,8 @@ export type AuthUser = {
   name?: string | null;
   phone?: string | null;
   email?: string | null;
+  account_type?: "EVENT_OWNER" | "SERVICE_PROVIDER";
+  status?: string;
 };
 
 export type AuthToken = {

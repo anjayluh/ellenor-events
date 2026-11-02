@@ -10,7 +10,7 @@ type Mode = "login" | "register" | "reset";
 
 type ConfirmationState = {
   email: string;
-  kind: "created" | "existing";
+  kind: "created" | "existing" | "unconfirmed";
 };
 
 export function LoginForm() {
@@ -19,6 +19,7 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [accountType, setAccountType] = useState<"EVENT_OWNER" | "SERVICE_PROVIDER">("EVENT_OWNER");
   const [message, setMessage] = useState("Sign in to continue to your Ellenor Events workspace.");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -56,7 +57,7 @@ export function LoginForm() {
         return;
       }
       const path = mode === "login" ? "/auth/login" : "/auth/register";
-      const payload = mode === "login" ? { email, password } : { email, password, name };
+      const payload = mode === "login" ? { email, password } : { email, password, name, account_type: accountType };
       const result = await apiPost<AuthToken | { detail?: string; message?: string }, typeof payload>(path, payload);
       if (!("access_token" in result)) {
         setConfirmation({ email, kind: "created" });
@@ -67,7 +68,7 @@ export function LoginForm() {
       }
       saveSession(result);
       setMessage(`Signed in as ${result.user.name ?? result.user.email}. Taking you to your workspace...`);
-      router.replace("/");
+      router.replace(result.user.account_type === "SERVICE_PROVIDER" ? "/vendor-portal" : "/");
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "We could not complete that step. Please check your details and try again.";
       if (mode === "register" && errorMessage.toLowerCase().includes("already exists")) {
@@ -75,6 +76,9 @@ export function LoginForm() {
         setMode("login");
         setPassword("");
         setMessage("This email already has an Ellenor Events account.");
+      } else if (errorMessage.toLowerCase().includes("not confirmed") || errorMessage.toLowerCase().includes("confirmation")) {
+        setConfirmation({ email, kind: "unconfirmed" });
+        setMessage("Your email address needs confirmation before you can sign in.");
       } else {
         setMessage(errorMessage);
       }
@@ -119,6 +123,16 @@ export function LoginForm() {
             {touched.name && nameError ? <span className="errorText">{nameError}</span> : null}
           </label>
         ) : null}
+        {mode === "register" ? (
+          <fieldset className="formField">
+            <legend>How will you use Ellenor Events?</legend>
+            <div className="segmentedControl accountTypeChoice">
+              <button type="button" className={accountType === "EVENT_OWNER" ? "active" : ""} aria-pressed={accountType === "EVENT_OWNER"} onClick={() => setAccountType("EVENT_OWNER")}>Plan an event</button>
+              <button type="button" className={accountType === "SERVICE_PROVIDER" ? "active" : ""} aria-pressed={accountType === "SERVICE_PROVIDER"} onClick={() => setAccountType("SERVICE_PROVIDER")}>Offer event services</button>
+            </div>
+            <span className="helperText">You can complete your event or provider profile after confirming your email.</span>
+          </fieldset>
+        ) : null}
         <label className="formField">
           Email
           <input id="auth-email" value={email} onBlur={() => setTouched((current) => ({ ...current, email: true }))} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" aria-describedby="auth-email-help" aria-invalid={Boolean(emailError)} />
@@ -154,6 +168,23 @@ export function LoginForm() {
                 <li>Return here and sign in with your email and password.</li>
               </ol>
               <p className="helperText">If you do not see it soon, check your spam or junk folder.</p>
+            </>
+          ) : confirmation.kind === "unconfirmed" ? (
+            <>
+              <p className="eyebrow">Email confirmation needed</p>
+              <h2>Check your inbox before signing in.</h2>
+              <p>Open the confirmation email sent to <strong>{confirmation.email}</strong>, select the link, then return here to sign in.</p>
+              <button className="secondaryButton light" type="button" disabled={isSubmitting} onClick={async () => {
+                setIsSubmitting(true);
+                try {
+                  const result = await apiPost<AuthMessage, { email: string }>("/auth/confirmation/resend", { email: confirmation.email });
+                  setMessage(result.message);
+                } catch (error) {
+                  setMessage(error instanceof Error ? error.message : "We could not send another confirmation email yet.");
+                } finally {
+                  setIsSubmitting(false);
+                }
+              }}>Send confirmation email again</button>
             </>
           ) : (
             <>

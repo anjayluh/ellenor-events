@@ -15,4 +15,7 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String)
     phone: Mapped[str | None] = mapped_column(String, unique=True, index=True)
     email: Mapped[str | None] = mapped_column(String, unique=True, index=True)
+    account_type: Mapped[str] = mapped_column(String, default="EVENT_OWNER", nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String, default="ACTIVE", nullable=False, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

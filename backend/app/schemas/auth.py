@@ -1,6 +1,13 @@
 from uuid import UUID
 
+from enum import StrEnum
+
 from pydantic import BaseModel, EmailStr, Field
+
+
+class AccountType(StrEnum):
+    EVENT_OWNER = "EVENT_OWNER"
+    SERVICE_PROVIDER = "SERVICE_PROVIDER"
 
 
 class LoginRequest(BaseModel):
@@ -10,9 +17,14 @@ class LoginRequest(BaseModel):
 
 class RegisterRequest(LoginRequest):
     name: str | None = None
+    account_type: AccountType = AccountType.EVENT_OWNER
 
 
 class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class ConfirmationResendRequest(BaseModel):
     email: EmailStr
 
 
@@ -26,6 +38,8 @@ class AuthUser(BaseModel):
     name: str | None = None
     phone: str | None = None
     email: EmailStr | None = None
+    account_type: AccountType = AccountType.EVENT_OWNER
+    status: str = "ACTIVE"
 
 
 class AuthToken(BaseModel):

@@ -27,8 +27,15 @@ class UserAdminRead(BaseModel):
     phone: str | None = None
     email: str | None = None
     created_at: datetime
+    account_type: str
+    status: str
+    deleted_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserStatusUpdate(BaseModel):
+    status: str
 
 
 class AuditLogRead(BaseModel):

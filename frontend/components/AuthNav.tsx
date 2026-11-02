@@ -67,7 +67,8 @@ export function AuthNav() {
         <Link href="/#events" onClick={() => setMenuOpen(false)}>My Events</Link>
         <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link>
         <Link href="/billing" onClick={() => setMenuOpen(false)}>Billing</Link>
-        <Link href="/vendor-marketplace" onClick={() => setMenuOpen(false)}>Marketplace</Link>
+        {user.account_type === "SERVICE_PROVIDER" ? <Link href="/vendor-portal" onClick={() => setMenuOpen(false)}>Provider dashboard</Link> : <Link href="/vendor-marketplace" onClick={() => setMenuOpen(false)}>Marketplace</Link>}
+        <Link href="/account" onClick={() => setMenuOpen(false)}>Account</Link>
         {isAdmin ? <Link href="/admin" onClick={() => setMenuOpen(false)}>Team area</Link> : null}
         <button
           className="navButton"

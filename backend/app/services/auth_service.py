@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from hashlib import sha256
 from hmac import new as hmac_new
 from urllib.parse import quote
@@ -8,8 +9,10 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.auth_challenge import AuthChallenge
+from app.models.vendor_portal import VendorProfile
 from app.models.user import User
-from app.schemas.auth import AuthUser, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
+from app.schemas.auth import AccountType, AuthUser, ConfirmationResendRequest, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
 from app.services.audit_service import write_audit_log
 
 
@@ -23,7 +26,7 @@ def hash_password_marker(email: str, password: str) -> str:
     return hmac_new(key, message, sha256).hexdigest()
 
 
-def get_or_create_local_user(db: Session, email: str, name: str | None = None) -> User:
+def get_or_create_local_user(db: Session, email: str, name: str | None = None, account_type: AccountType = AccountType.EVENT_OWNER) -> User:
     normalized_email = normalize_email(email)
     user = db.query(User).filter(User.email == normalized_email).first()
     if user:
@@ -31,7 +34,7 @@ def get_or_create_local_user(db: Session, email: str, name: str | None = None) -
             user.name = name
         return user
 
-    user = User(name=name, email=normalized_email)
+    user = User(name=name, email=normalized_email, account_type=account_type.value)
     db.add(user)
     db.flush()
     write_audit_log(db, "auth.user_created", actor_user_id=user.id, metadata={"channel": "email"})
@@ -74,6 +77,8 @@ def upsert_public_user_from_supabase_auth(db: Session, auth_user: dict, name: st
     user_name = name or metadata.get("name") or metadata.get("full_name")
     phone = auth_user.get("phone")
     email = normalize_email(auth_user["email"]) if auth_user.get("email") else None
+    requested_account_type = str(metadata.get("account_type") or AccountType.EVENT_OWNER)
+    account_type = requested_account_type if requested_account_type in {item.value for item in AccountType} else AccountType.EVENT_OWNER.value
 
     user = db.query(User).filter(User.id == user_id).first()
     if user:
@@ -83,9 +88,11 @@ def upsert_public_user_from_supabase_auth(db: Session, auth_user: dict, name: st
             user.phone = phone
         if email and not user.email:
             user.email = email
+        if user.account_type not in {item.value for item in AccountType}:
+            user.account_type = account_type
         return user
 
-    user = User(id=user_id, name=user_name, phone=phone, email=email)
+    user = User(id=user_id, name=user_name, phone=phone, email=email, account_type=account_type)
     db.add(user)
     db.flush()
     write_audit_log(db, "auth.supabase_user_synced", actor_user_id=user.id)
@@ -99,6 +106,7 @@ def serialize_supabase_auth_user(auth_user: dict) -> AuthUser:
         name=metadata.get("name") or metadata.get("full_name"),
         phone=auth_user.get("phone"),
         email=normalize_email(auth_user["email"]) if auth_user.get("email") else None,
+        account_type=metadata.get("account_type") if metadata.get("account_type") in {item.value for item in AccountType} else AccountType.EVENT_OWNER,
     )
 
 
@@ -110,7 +118,11 @@ def register_with_supabase_password(
     request_payload = {
         "email": normalize_email(str(payload.email)),
         "password": payload.password,
-        "data": {"name": payload.name} if payload.name else {},
+        "data": {
+            key: value
+            for key, value in {"name": payload.name, "account_type": payload.account_type.value}.items()
+            if value is not None
+        },
     }
     signup_url = f"{supabase_auth_url('signup')}?redirect_to={quote(signup_confirmation_redirect_url(request_origin), safe='')}"
     try:
@@ -144,7 +156,7 @@ def register_with_supabase_password(
     return access_token, user
 
 
-def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[str, AuthUser]:
+def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[str, User, AuthUser]:
     request_payload = {"email": normalize_email(str(payload.email)), "password": payload.password}
     try:
         response = httpx.post(
@@ -172,7 +184,91 @@ def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[st
     if not auth_user or not access_token:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth response was incomplete")
 
-    return access_token, serialize_supabase_auth_user(auth_user)
+    local_user = upsert_public_user_from_supabase_auth(db, auth_user)
+    if local_user.status == "SUSPENDED":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account is currently suspended. Please contact Ellenor Events support.")
+    if local_user.status in {"DELETED", "DELETION_PENDING"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This Ellenor Events account is no longer active.")
+    return access_token, local_user, serialize_supabase_auth_user(auth_user)
+
+
+def resend_signup_confirmation(
+    db: Session,
+    payload: ConfirmationResendRequest,
+    request_origin: str | None = None,
+    request_ip: str | None = None,
+) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    contact = normalize_email(str(payload.email))
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=settings.otp_rate_limit_window_minutes)
+    recent = (
+        db.query(AuthChallenge)
+        .filter(
+            AuthChallenge.contact == contact,
+            AuthChallenge.purpose == "signup_confirmation",
+            AuthChallenge.requested_at >= cutoff,
+        )
+        .count()
+    )
+    if recent >= settings.otp_rate_limit_max_attempts:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Please wait a few minutes before requesting another confirmation email.")
+
+    redirect_to = quote(signup_confirmation_redirect_url(request_origin), safe="")
+    try:
+        response = httpx.post(
+            f"{supabase_auth_url('resend')}?redirect_to={redirect_to}",
+            headers=supabase_auth_headers(),
+            json={"type": "signup", "email": contact},
+            timeout=10,
+        )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Please wait a few minutes before requesting another confirmation email.") from exc
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The confirmation email could not be sent. Please try again later.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable") from exc
+
+    db.add(
+        AuthChallenge(
+            contact=contact,
+            channel="email",
+            purpose="signup_confirmation",
+            code_hash="supabase_confirmation",
+            status="pending",
+            request_ip=request_ip,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.otp_expire_minutes),
+        )
+    )
+
+
+def delete_supabase_auth_user(user_id: UUID) -> None:
+    if not settings.supabase_service_role_key:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Account deletion is not available until the server is configured for secure account administration.")
+    try:
+        response = httpx.delete(
+            supabase_auth_url(f"admin/users/{user_id}"),
+            headers=supabase_auth_headers(use_service_role=True),
+            timeout=10,
+        )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The account could not be removed from authentication. No local account data was changed.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable. No local account data was changed.") from exc
+
+
+def soft_delete_local_user(db: Session, user: User) -> None:
+    user.status = "DELETED"
+    user.deleted_at = datetime.now(timezone.utc)
+    user.name = "Deleted Ellenor Events account"
+    user.email = f"deleted-{user.id}@deleted.ellenor.events"
+    user.phone = None
+    profile = db.query(VendorProfile).filter(VendorProfile.user_id == user.id).first()
+    if profile:
+        profile.status = "suspended"
+        profile.updated_at = datetime.now(timezone.utc)
 
 
 def request_supabase_password_reset(payload: PasswordResetRequest, request_origin: str | None = None) -> None:

@@ -25,6 +25,8 @@ class CurrentUser:
         self.name = user.name
         self.phone = user.phone
         self.email = user.email
+        self.account_type = user.account_type
+        self.status = user.status
 
 
 def apply_supabase_rls_context(db: Session, user_id: UUID) -> None:
@@ -156,6 +158,10 @@ def get_current_user(
         user = sync_supabase_user_profile(db, supabase_auth_user)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authenticated user does not exist")
+    if user.status == "SUSPENDED":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your Ellenor Events account is suspended. Please contact support.")
+    if user.status in {"DELETED", "DELETION_PENDING"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This Ellenor Events account is no longer active.")
     return CurrentUser(user)
 
 

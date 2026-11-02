@@ -9,6 +9,7 @@ class VendorProfileUpsert(BaseModel):
     category: str
     contact_email: str | None = None
     contact_phone: str | None = None
+    location: str | None = None
     bio: str | None = None
     payment_details: str | None = None
     status: str = "active"

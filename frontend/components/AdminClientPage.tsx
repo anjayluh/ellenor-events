@@ -1,12 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { apiDelete, apiGet, apiPost } from "../lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import { getSessionUser } from "../lib/session";
 import type { CatalogPackage, CustomerSubscription, PaymentTransaction } from "../lib/types";
 import { StateBlock } from "./StateBlock";
 
-type AdminUser = { id: string; name?: string | null; email?: string | null; phone?: string | null; created_at: string };
+type AdminUser = { id: string; name?: string | null; email?: string | null; phone?: string | null; account_type: string; status: string; created_at: string };
 type Staff = { id: string; user_id: string; email?: string | null; name?: string | null; role: string; permissions: string[]; status: string };
 type AuditLog = { id: string; actor_user_id?: string | null; project_id?: string | null; action: string; metadata: Record<string, unknown>; created_at: string };
 type AdminCustomerAccount = { id: string; name: string; status: string; owner_email?: string | null; owner_user_id?: string | null; project_count: number; entitlement_count: number; created_at: string };
@@ -127,6 +127,20 @@ export function AdminClientPage() {
     }
   }
 
+  async function updateUserStatus(userId: string, nextStatus: "ACTIVE" | "SUSPENDED") {
+    if (processing) return;
+    setProcessing(`user-status-${userId}`);
+    try {
+      await apiPatch<AdminUser, { status: "ACTIVE" | "SUSPENDED" }>(`/admin/users/${userId}/status`, { status: nextStatus });
+      setNotice(nextStatus === "SUSPENDED" ? "User access suspended." : "User access restored.");
+      await loadAdmin();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update user access.");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
   if (!loaded || accessState === "checking") return <StateBlock title="Getting your team area ready" message="Checking the access available to your account." />;
   if (accessState === "signed_out") return <StateBlock title="Sign in to continue" message="The team area is reserved for Ellenor Events staff. Sign in with your team account to continue." action={{ href: "/login", label: "Go to sign in" }} />;
   if (accessState === "not_admin" || !me) return <StateBlock title="Team access needed" message="You are signed in, but this account does not have access to the Ellenor Events team area. Return to your workspace or contact an administrator." action={{ href: "/", label: "Back to my workspace" }} />;
@@ -159,7 +173,7 @@ export function AdminClientPage() {
         </article>
       </section>
       <section className="grid twoColumns">
-        <article className="panel tablePanel"><p className="eyebrow">Users</p><h2>Recent users</h2><div className="tableScroller"><table className="dataTable"><thead><tr><th>Name</th><th>Email</th><th>Phone</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.name ?? "No name"}</td><td>{user.email ?? "No email"}</td><td>{user.phone ?? "No phone"}</td></tr>)}</tbody></table></div></article>
+        <article className="panel tablePanel"><p className="eyebrow">Users</p><h2>Recent users</h2><div className="tableScroller"><table className="dataTable"><thead><tr><th>Name</th><th>Email</th><th>Account</th><th>Status</th><th>Actions</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.name ?? "No name"}<small>{user.phone ?? "No phone"}</small></td><td>{user.email ?? "No email"}</td><td>{user.account_type.replaceAll("_", " ")}</td><td>{user.status}</td><td><button className="ghostButton" type="button" disabled={Boolean(processing)} onClick={() => void updateUserStatus(user.id, user.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED")}>{processing === `user-status-${user.id}` ? "Saving..." : user.status === "SUSPENDED" ? "Restore" : "Suspend"}</button></td></tr>)}</tbody></table></div></article>
         <article className="panel tablePanel"><p className="eyebrow">Audit Logs</p><h2>Recent actions</h2><div className="tableScroller"><table className="dataTable"><thead><tr><th>Action</th><th>Project</th><th>When</th></tr></thead><tbody>{logs.map((log) => <tr key={log.id}><td><strong>{log.action}</strong><small>{JSON.stringify(log.metadata)}</small></td><td>{log.project_id ?? "Platform"}</td><td>{new Date(log.created_at).toLocaleString()}</td></tr>)}</tbody></table></div></article>
       </section>
       {me.permissions.includes("admin.projects.view") ? (

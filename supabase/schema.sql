@@ -5,6 +5,9 @@ create table users (
   name text,
   phone text unique,
   email text unique,
+  account_type text not null default 'EVENT_OWNER' check (account_type in ('EVENT_OWNER','SERVICE_PROVIDER')),
+  status text not null default 'ACTIVE' check (status in ('ACTIVE','SUSPENDED','DELETED','DELETION_PENDING')),
+  deleted_at timestamptz,
   created_at timestamptz default now(),
   check (phone is not null or email is not null)
 );
