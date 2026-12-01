@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiPost } from "../lib/api";
 import { saveSession } from "../lib/session";
@@ -13,9 +14,9 @@ type ConfirmationState = {
   kind: "created" | "existing" | "unconfirmed";
 };
 
-export function LoginForm() {
+export function LoginForm({ initialMode }: { initialMode?: Mode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode ?? "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,6 +28,7 @@ export function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
+  const dedicatedMode = initialMode !== undefined;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -117,11 +119,11 @@ export function LoginForm() {
 
   return (
     <div className="panel authPanel">
-      <div className="segmentedControl" aria-label="Account access options" role="tablist">
+      {!dedicatedMode ? <div className="segmentedControl" aria-label="Account access options" role="tablist">
         <button aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} role="tab" type="button" disabled={isSubmitting} onClick={() => selectMode("login")}>Sign in</button>
         <button aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} role="tab" type="button" disabled={isSubmitting} onClick={() => selectMode("register")}>Create account</button>
         <button aria-selected={mode === "reset"} className={mode === "reset" ? "active" : ""} role="tab" type="button" disabled={isSubmitting} onClick={() => selectMode("reset")}>Reset password</button>
-      </div>
+      </div> : null}
 
       <form className="stack" onSubmit={submit}>
         {mode === "register" ? (
@@ -222,12 +224,8 @@ export function LoginForm() {
         </section>
       ) : null}
 
-      <div className="buttonRow compactButtons">
-        {mode !== "reset" ? (
-          <button className="ghostButton" type="button" disabled={isSubmitting} onClick={() => setMode("reset")}>Forgot password? Send reset link</button>
-        ) : (
-          <button className="ghostButton" type="button" disabled={isSubmitting} onClick={() => setMode("login")}>Back to sign in</button>
-        )}
+      <div className="authLinks">
+        {mode === "login" ? <><Link href="/register">Create an account</Link><Link href="/forgot-password">Forgot password?</Link></> : <Link href="/login">Back to sign in</Link>}
       </div>
 
       <p className="authMessage" aria-live="polite">{message}</p>

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { apiGet } from "../lib/api";
 import { clearSession, consumeSessionNotice, getSessionUser, subscribeToAuthChanges } from "../lib/session";
 import type { AuthUser } from "../lib/types";
+import { Icon } from "./Icon";
 
 export function AuthNav() {
   const router = useRouter();
@@ -46,11 +47,13 @@ export function AuthNav() {
       <div className={`navCluster ${menuOpen ? "menuOpen" : ""}`}>
         {notice ? <span className="sessionNotice" role="status">{notice}</span> : null}
         <button className="navToggle" type="button" aria-expanded={menuOpen} aria-controls="public-navigation" onClick={() => setMenuOpen((open) => !open)}>
-          {menuOpen ? "Close" : "Menu"}
+          <Icon name={menuOpen ? "x" : "menu"} size={18} />
+          <span>{menuOpen ? "Close" : "Menu"}</span>
         </button>
         <nav className="nav" id="public-navigation" aria-label="Public navigation">
           <Link href="/" onClick={() => setMenuOpen(false)}>Home</Link>
           <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link>
+          <Link href="/register" onClick={() => setMenuOpen(false)}>Create account</Link>
           <Link className="navCta" href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
         </nav>
       </div>
@@ -60,7 +63,8 @@ export function AuthNav() {
   return (
     <div className={`navCluster ${menuOpen ? "menuOpen" : ""}`}>
       <button className="navToggle" type="button" aria-expanded={menuOpen} aria-controls="account-navigation" onClick={() => setMenuOpen((open) => !open)}>
-        {menuOpen ? "Close" : "Menu"}
+        <Icon name={menuOpen ? "x" : "menu"} size={18} />
+        <span>{menuOpen ? "Close" : "Menu"}</span>
       </button>
       <nav className="nav" id="account-navigation" aria-label="Account navigation">
         <Link href="/" onClick={() => setMenuOpen(false)}>Dashboard</Link>
@@ -79,6 +83,7 @@ export function AuthNav() {
             router.replace("/");
           }}
         >
+          <Icon name="log-out" size={17} />
           Sign out
         </button>
       </nav>

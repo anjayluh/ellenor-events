@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ProjectRole } from "../lib/types";
+import { Icon, type IconName } from "./Icon";
 
 const roleLinks: Record<ProjectRole, Array<{ href: string; label: string }>> = {
   OWNER: [
@@ -69,6 +70,23 @@ const roleLinks: Record<ProjectRole, Array<{ href: string; label: string }>> = {
   ]
 };
 
+const icons: Record<string, IconName> = {
+  Overview: "grid",
+  "Event Details": "calendar",
+  Meetings: "calendar",
+  Timeline: "calendar",
+  Budget: "credit-card",
+  "Budget Summary": "credit-card",
+  Contributions: "credit-card",
+  Tasks: "file",
+  Vendors: "users",
+  "Team Access": "users",
+  Guests: "users",
+  Communications: "file",
+  Documents: "file",
+  Reports: "file"
+};
+
 export function RoleAwareNav({ role, projectId }: { role: ProjectRole; projectId: string }) {
   const hrefFor = (href: string) => {
     if (href === "overview") return `/events/${projectId}`;
@@ -79,7 +97,7 @@ export function RoleAwareNav({ role, projectId }: { role: ProjectRole; projectId
   return (
     <nav className="tabNav" aria-label="Event dashboard sections">
       {roleLinks[role].map((link) => (
-        <Link href={hrefFor(link.href)} key={link.href}>{link.label}</Link>
+        <Link href={hrefFor(link.href)} key={link.href}><Icon name={icons[link.label] ?? "file"} size={16} />{link.label}</Link>
       ))}
     </nav>
   );

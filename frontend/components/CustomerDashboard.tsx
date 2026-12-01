@@ -86,13 +86,20 @@ export function CustomerDashboard() {
   if (status === "anonymous") {
     return (
       <>
-        <section className="hero">
-          <p className="eyebrow">Ellenor Events</p>
-          <h1>A calm command center for ceremonies with many moving parts.</h1>
-          <p>Coordinate weddings, introductions, committees, meetings, RSVP flows, contributions, and budget visibility without exposing sensitive details to people outside the event.</p>
+        <section className="hero landingHero">
+          <div className="landingCopy">
+            <p className="eyebrow">Ellenor Events</p>
+            <h1>Plan the moments that matter.</h1>
+            <p>One calm place for your event, your people, and every detail that brings the day together.</p>
+          </div>
+          <div className="landingAside" aria-label="Ellenor Events principles">
+            <span><strong>01</strong> Your event, clearly organised</span>
+            <span><strong>02</strong> The right details, shared privately</span>
+            <span><strong>03</strong> A calmer way to plan together</span>
+          </div>
           <div className="buttonRow">
-            <Link className="primaryButton" href="/login">Sign in</Link>
-            <Link className="secondaryButton" href="/packages">View packages</Link>
+            <Link className="primaryButton" href="/register">Create your account</Link>
+            <Link className="secondaryButton" href="/login">Sign in</Link>
           </div>
         </section>
         <section className="grid twoColumns">
