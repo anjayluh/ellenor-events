@@ -1,7 +1,9 @@
 "use client";
 
+import { getSessionUser } from "../lib/session";
 import { FormEvent, useEffect, useState } from "react";
 import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from "../lib/api";
+import { StateBlock } from "./StateBlock";
 
 type VendorProfile = { user_id: string; business_name: string; category: string; contact_email?: string | null; contact_phone?: string | null; location?: string | null; bio?: string | null; payment_details?: string | null; status: string };
 type Portfolio = { id: string; title: string; image_url: string; caption?: string | null };
@@ -13,6 +15,7 @@ const emptyProfile: ProfileForm = { business_name: "", category: "", contact_ema
 const money = (value: number) => `UGX ${Number(value).toLocaleString()}`;
 
 export function VendorPortalPage() {
+  const user = getSessionUser();
   const [profile, setProfile] = useState<VendorProfile | null>(null);
   const [profileForm, setProfileForm] = useState<ProfileForm>(emptyProfile);
   const [portfolio, setPortfolio] = useState<Portfolio[]>([]);
@@ -51,6 +54,14 @@ export function VendorPortalPage() {
   const profileValid = Boolean(profileForm.business_name.trim().length >= 2 && profileForm.category.trim().length >= 2 && !nameError && !categoryError && !processing);
   const portfolioValid = Boolean(portfolioForm.title.trim().length >= 2 && /^https?:\/\//.test(portfolioForm.image_url) && !processing);
   const paymentValid = Boolean(paymentForm.booking_id && Number(paymentForm.amount) >= 0 && !processing);
+
+  if (!user) {
+    return <StateBlock title="Sign in to manage your provider profile" message="Create or update your service profile, portfolio, bookings, and received payments after signing in." action={{ href: "/login", label: "Go to sign in" }} />;
+  }
+
+  if (user.account_type !== "SERVICE_PROVIDER") {
+    return <StateBlock title="Provider account required" message="This space is for service providers. Return to your event workspace to continue planning." action={{ href: "/", label: "Back to my workspace" }} />;
+  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
