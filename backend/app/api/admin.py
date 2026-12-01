@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.api.billing import serialize_payment, serialize_subscription
 from app.api.catalog import serialize_grant, serialize_package, serialize_price
-from app.api.dependencies import CurrentUser, get_current_user
+from app.api.dependencies import CurrentUser, get_current_user, trusted_backend_write
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.audit_log import AuditLog
 from app.models.billing import CustomerSubscription, MarketingAccessToken, PaymentTransaction
@@ -15,7 +16,8 @@ from app.models.customer_account import AccountEntitlement, CustomerAccount, Cus
 from app.models.project import Project
 from app.models.staff_member import StaffMember
 from app.models.user import User
-from app.schemas.admin import AdminPermissionGrant, AuditLogRead, CustomerAccountAdminRead, StaffMemberRead, UserAdminRead, UserStatusUpdate
+from app.models.vendor_portal import VendorProfile
+from app.schemas.admin import AdminPermissionGrant, AuditLogRead, CustomerAccountAdminRead, StaffMemberRead, UserAdminRead, UserStatusUpdate, VendorProfileStatusUpdate
 from app.schemas.billing import (
     CustomerSubscriptionRead,
     MarketingAccessTokenCreate,
@@ -23,6 +25,7 @@ from app.schemas.billing import (
     MarketingAccessTokenUpdate,
     PaymentTransactionRead,
 )
+from app.schemas.vendor_portal import VendorProfileRead
 from app.schemas.catalog import (
     EntitlementDefinitionRead,
     PackageEntitlementGrantCreate,
@@ -48,7 +51,7 @@ from app.services.catalog_service import (
 )
 from app.services.package_entitlement_service import create_package_grant, get_package_grant_or_404, list_entitlement_definitions, update_package_grant
 from app.services.audit_service import write_audit_log
-from app.services.auth_service import normalize_email
+from app.services.auth_service import delete_supabase_auth_user, normalize_email, soft_delete_local_user
 
 router = APIRouter()
 
@@ -153,6 +156,10 @@ def require_billing_manage(current_user: CurrentUser = Depends(get_current_user)
     return require_admin_permission("admin.billing.manage", current_user, db)
 
 
+def require_vendors_manage(current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)) -> StaffMember:
+    return require_admin_permission("admin.vendors.manage", current_user, db)
+
+
 @router.get("/me", response_model=StaffMemberRead)
 def admin_me(staff_member: StaffMember = Depends(require_active_staff), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == staff_member.user_id).first()
@@ -184,7 +191,10 @@ def update_user_status(
     target_staff = db.query(StaffMember).filter(StaffMember.user_id == user_id, StaffMember.status == "active").first()
     if target_staff and target_staff.role == "SUPER_ADMIN" and staff_member.role != "SUPER_ADMIN":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a super admin can change another super admin's status")
+    if user.status in {"DELETED", "DELETION_PENDING"}:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Pending or completed account closure must be repaired through the deletion workflow")
     user.status = payload.status
+    user.deleted_at = None
     write_audit_log(db, "admin.user_status_updated", actor_user_id=current_user.id, metadata={"target_user_id": str(user_id), "status": payload.status})
     db.commit()
     db.refresh(user)
@@ -209,6 +219,10 @@ def grant_staff_permissions(payload: AdminPermissionGrant, staff_member: StaffMe
         db.flush()
 
     target = db.query(StaffMember).filter(StaffMember.user_id == user.id).first()
+    if payload.role == "SUPER_ADMIN" and staff_member.role != "SUPER_ADMIN":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a super admin can grant super admin access")
+    if target and target.role == "SUPER_ADMIN" and staff_member.role != "SUPER_ADMIN":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only a super admin can change another super admin's access")
     if not target:
         target = StaffMember(user_id=user.id)
         db.add(target)
@@ -224,6 +238,46 @@ def grant_staff_permissions(payload: AdminPermissionGrant, staff_member: StaffMe
     db.commit()
     db.refresh(target)
     return serialize_staff(target, user)
+
+
+@router.post("/users/{user_id}/deletion-retry", response_model=UserAdminRead)
+def retry_account_deletion(
+    user_id: UUID,
+    staff_member: StaffMember = Depends(require_users_manage),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.status == "DELETED":
+        return user
+    if user.status != "DELETION_PENDING":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only accounts pending deletion can be retried")
+    if settings.auth_provider == "supabase":
+        delete_supabase_auth_user(user.id, missing_ok=True)
+    with trusted_backend_write(db):
+        soft_delete_local_user(db, user)
+        write_audit_log(db, "admin.account_deletion_retried", actor_user_id=staff_member.user_id, metadata={"target_user_id": str(user_id)})
+        db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.patch("/vendor-profiles/{user_id}/status", response_model=VendorProfileRead)
+def update_vendor_profile_status(
+    user_id: UUID,
+    payload: VendorProfileStatusUpdate,
+    staff_member: StaffMember = Depends(require_vendors_manage),
+    db: Session = Depends(get_db),
+):
+    profile = db.query(VendorProfile).filter(VendorProfile.user_id == user_id).first()
+    if not profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor profile not found")
+    profile.status = payload.status
+    write_audit_log(db, "admin.vendor_profile_status_updated", actor_user_id=staff_member.user_id, metadata={"target_user_id": str(user_id), "status": payload.status})
+    db.commit()
+    db.refresh(profile)
+    return profile
 
 
 @router.delete("/staff/{user_id}")

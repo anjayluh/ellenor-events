@@ -110,6 +110,7 @@ def test_vendor_profile_marketplace_booking_and_payments(client, db_session: Ses
     marketplace = client.get("/vendors/marketplace")
     assert marketplace.status_code == 200
     assert marketplace.json()[0]["business_name"] == "Pearl Decor"
+    assert "payment_details" not in marketplace.json()[0]
 
     booking = client.post(
         f"/vendors/projects/{project.id}/bookings",

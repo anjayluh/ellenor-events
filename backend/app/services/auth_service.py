@@ -41,6 +41,13 @@ def get_or_create_local_user(db: Session, email: str, name: str | None = None, a
     return user
 
 
+def ensure_user_can_authenticate(user: User) -> None:
+    if user.status == "SUSPENDED":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your Ellenor Events account is suspended. Please contact support.")
+    if user.status in {"DELETED", "DELETION_PENDING"} or user.deleted_at is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This Ellenor Events account is no longer active.")
+
+
 def supabase_auth_headers(use_service_role: bool = False) -> dict[str, str]:
     key = settings.supabase_service_role_key if use_service_role and settings.supabase_service_role_key else settings.resolved_supabase_anon_key
     if not key:
@@ -211,10 +218,7 @@ def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[st
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth response was incomplete")
 
     local_user = upsert_public_user_from_supabase_auth(db, auth_user)
-    if local_user.status == "SUSPENDED":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account is currently suspended. Please contact Ellenor Events support.")
-    if local_user.status in {"DELETED", "DELETION_PENDING"}:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This Ellenor Events account is no longer active.")
+    ensure_user_can_authenticate(local_user)
     return access_token, local_user, serialize_supabase_auth_user(auth_user)
 
 
@@ -269,7 +273,7 @@ def resend_signup_confirmation(
     )
 
 
-def delete_supabase_auth_user(user_id: UUID) -> None:
+def delete_supabase_auth_user(user_id: UUID, *, missing_ok: bool = False) -> None:
     if not settings.supabase_service_role_key:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Account deletion is not available until the server is configured for secure account administration.")
     try:
@@ -280,9 +284,11 @@ def delete_supabase_auth_user(user_id: UUID) -> None:
         )
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The account could not be removed from authentication. No local account data was changed.") from exc
+        if missing_ok and exc.response.status_code == status.HTTP_404_NOT_FOUND:
+            return
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The account remains pending deletion. An administrator can retry the account closure from the admin area.") from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable. No local account data was changed.") from exc
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="The account remains pending deletion because authentication could not be reached. An administrator can retry the account closure from the admin area.") from exc
 
 
 def soft_delete_local_user(db: Session, user: User) -> None:

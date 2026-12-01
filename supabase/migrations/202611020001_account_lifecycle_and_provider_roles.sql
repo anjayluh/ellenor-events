@@ -7,21 +7,42 @@ alter table public.users
 
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'users_account_type_check') then
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.users'::regclass
+      and conname = 'users_account_type_check'
+  ) then
     alter table public.users
       add constraint users_account_type_check check (account_type in ('EVENT_OWNER', 'SERVICE_PROVIDER'));
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'users_status_check') then
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.users'::regclass
+      and conname = 'users_status_check'
+  ) then
     alter table public.users
       add constraint users_status_check check (status in ('ACTIVE', 'SUSPENDED', 'DELETED', 'DELETION_PENDING'));
+  end if;
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.users'::regclass
+      and conname = 'users_lifecycle_consistency_check'
+  ) then
+    alter table public.users
+      add constraint users_lifecycle_consistency_check check (
+        (status in ('ACTIVE', 'SUSPENDED', 'DELETION_PENDING') and deleted_at is null)
+        or (status = 'DELETED' and deleted_at is not null)
+      );
   end if;
 end
 $$;
 
-update public.users
-set account_type = 'SERVICE_PROVIDER'
-where id in (select user_id from public.vendor_profiles)
-  and not exists (select 1 from public.staff_members where staff_members.user_id = users.id);
+-- Existing vendor profiles are retained for manual classification. The legacy
+-- profile table does not contain reliable evidence that every row represents a
+-- platform service-provider account, so ambiguous users remain EVENT_OWNER.
 
 create index if not exists idx_users_account_type_status on public.users(account_type, status);
 
@@ -34,7 +55,43 @@ stable
 as $$
   select exists (
     select 1 from public.users
-    where id = target_user_id and status = 'ACTIVE'
+    where id = target_user_id and status = 'ACTIVE' and deleted_at is null
+  );
+$$;
+
+create or replace function public.is_customer_account_member(target_customer_account_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select public.is_active_application_user(auth.uid())
+    and exists (
+      select 1
+      from public.customer_account_members cam
+      where cam.customer_account_id = target_customer_account_id
+        and cam.user_id = auth.uid()
+        and cam.status = 'ACTIVE'
+    );
+$$;
+
+create or replace function public.is_super_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1
+    from public.staff_members sm
+    join public.users u on u.id = sm.user_id
+    where sm.user_id = auth.uid()
+      and sm.role = 'SUPER_ADMIN'
+      and sm.status = 'active'
+      and u.status = 'ACTIVE'
+      and u.deleted_at is null
   );
 $$;
 
@@ -124,6 +181,7 @@ as $$
     where sm.user_id = auth.uid()
       and sm.status = 'active'
       and u.status = 'ACTIVE'
+      and u.deleted_at is null
       and (
         sm.role = 'SUPER_ADMIN'
         or required_permission is null
@@ -152,8 +210,18 @@ create policy vendor_profiles_public_read_active on public.vendor_profiles
         where u.id = vendor_profiles.user_id
           and u.account_type = 'SERVICE_PROVIDER'
           and u.status = 'ACTIVE'
+          and u.deleted_at is null
       )
     )
+  );
+
+drop policy if exists staff_members_mutate_permission_admins on public.staff_members;
+create policy staff_members_mutate_permission_admins on public.staff_members
+  for all
+  using (public.is_platform_admin('admin.permissions.manage'))
+  with check (
+    public.is_platform_admin('admin.permissions.manage')
+    and (role <> 'SUPER_ADMIN' or public.is_super_admin())
   );
 
 commit;

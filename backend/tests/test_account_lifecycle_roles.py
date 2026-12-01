@@ -1,10 +1,14 @@
 import httpx
+from fastapi import HTTPException
+from uuid import uuid4
 
 from app.models.auth_challenge import AuthChallenge
 from app.models.staff_member import StaffMember
 from app.models.user import User
 from app.schemas.auth import ConfirmationResendRequest
-from app.services.auth_service import resend_signup_confirmation
+from app.models.vendor_portal import VendorProfile
+from app.core.config import settings
+from app.services.auth_service import resend_signup_confirmation, upsert_public_user_from_supabase_auth
 
 from conftest import auth_headers, create_project_with_member, create_user
 
@@ -35,6 +39,140 @@ def test_event_owner_cannot_use_provider_portal(client, db_session):
     owner = create_user(db_session, email="owner@example.com")
     response = client.get("/vendors/portal/profile", headers=auth_headers(owner))
     assert response.status_code == 403
+
+
+def test_local_login_cannot_reactivate_deleted_or_pending_account(client, db_session):
+    deleted = create_user(db_session, email="deleted-login@example.com")
+    deleted.status = "DELETED"
+    from datetime import datetime, timezone
+
+    deleted.deleted_at = datetime.now(timezone.utc)
+    pending = create_user(db_session, email="pending-login@example.com")
+    pending.status = "DELETION_PENDING"
+    db_session.commit()
+
+    deleted_response = client.post("/auth/login", json={"email": deleted.email, "password": "password123"})
+    pending_response = client.post("/auth/login", json={"email": pending.email, "password": "password123"})
+
+    assert deleted_response.status_code == 403
+    assert pending_response.status_code == 403
+
+
+def test_provider_account_type_survives_profile_sync(db_session):
+    provider_id = uuid4()
+
+    auth_user = {
+        "id": str(provider_id),
+        "email": "provider-sync@example.com",
+        "user_metadata": {"name": "Provider", "account_type": "SERVICE_PROVIDER"},
+    }
+    synced = upsert_public_user_from_supabase_auth(db_session, auth_user)
+    assert synced.account_type == "SERVICE_PROVIDER"
+
+    auth_user["user_metadata"]["account_type"] = "EVENT_OWNER"
+    resynced = upsert_public_user_from_supabase_auth(db_session, auth_user)
+    assert resynced.account_type == "SERVICE_PROVIDER"
+
+    invalid = upsert_public_user_from_supabase_auth(
+        db_session,
+        {
+            "id": str(uuid4()),
+            "email": "invalid-role@example.com",
+            "user_metadata": {"account_type": "SUPER_ADMIN"},
+        },
+    )
+    assert invalid.account_type == "EVENT_OWNER"
+
+
+def test_provider_cannot_reactivate_profile_through_self_service(client, db_session):
+    for profile_status in ("suspended", "hidden"):
+        provider = create_user(db_session, email=f"{profile_status}-provider@example.com")
+        provider.account_type = "SERVICE_PROVIDER"
+        db_session.add(VendorProfile(user_id=provider.id, business_name="Status Studio", category="Photography", status=profile_status))
+        db_session.commit()
+
+        response = client.put(
+            "/vendors/portal/profile",
+            headers=auth_headers(provider),
+            json={"business_name": "Status Studio", "category": "Photography", "status": "active"},
+        )
+
+        assert response.status_code == 200
+        assert response.json()["status"] == profile_status
+        assert db_session.query(VendorProfile).filter(VendorProfile.user_id == provider.id).one().status == profile_status
+
+
+def test_only_authorized_admin_can_change_provider_profile_status(client, db_session):
+    admin = create_user(db_session, email="vendor-admin@example.com")
+    db_session.add(StaffMember(user_id=admin.id, role="SUPER_ADMIN", status="active", permissions_json={"permissions": []}))
+    provider = create_user(db_session, email="status-provider@example.com")
+    provider.account_type = "SERVICE_PROVIDER"
+    db_session.add(VendorProfile(user_id=provider.id, business_name="Status Studio", category="Decor"))
+    db_session.commit()
+
+    denied = client.patch(
+        f"/admin/vendor-profiles/{provider.id}/status",
+        headers=auth_headers(provider),
+        json={"status": "suspended"},
+    )
+    changed = client.patch(
+        f"/admin/vendor-profiles/{provider.id}/status",
+        headers=auth_headers(admin),
+        json={"status": "suspended"},
+    )
+
+    assert denied.status_code == 403
+    assert changed.status_code == 200
+    assert changed.json()["status"] == "suspended"
+
+
+def test_non_super_admin_cannot_grant_super_admin_access(client, db_session):
+    operator = create_user(db_session, email="operator@example.com")
+    db_session.add(StaffMember(user_id=operator.id, role="PLATFORM_ADMIN", status="active", permissions_json={"permissions": ["admin.permissions.manage"]}))
+    db_session.commit()
+
+    response = client.post(
+        "/admin/staff",
+        headers=auth_headers(operator),
+        json={"email": "new-super@example.com", "role": "SUPER_ADMIN", "permissions": [], "status": "active"},
+    )
+
+    assert response.status_code == 403
+    assert db_session.query(StaffMember).filter(StaffMember.role == "SUPER_ADMIN", StaffMember.user_id != operator.id).count() == 0
+
+
+def test_pending_account_deletion_can_be_retried_by_admin(client, db_session, monkeypatch):
+    admin = create_user(db_session, email="deletion-admin@example.com")
+    db_session.add(StaffMember(user_id=admin.id, role="SUPER_ADMIN", status="active", permissions_json={"permissions": []}))
+    target = create_user(db_session, email="pending-delete@example.com")
+    target.status = "DELETION_PENDING"
+    db_session.commit()
+    monkeypatch.setattr(settings, "auth_provider", "supabase")
+    monkeypatch.setattr("app.api.admin.delete_supabase_auth_user", lambda user_id, missing_ok=False: None)
+
+    response = client.post(f"/admin/users/{target.id}/deletion-retry", headers=auth_headers(admin))
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "DELETED"
+    assert db_session.get(User, target.id).deleted_at is not None
+
+
+def test_failed_pending_account_deletion_remains_blocked(client, db_session, monkeypatch):
+    admin = create_user(db_session, email="deletion-failure-admin@example.com")
+    db_session.add(StaffMember(user_id=admin.id, role="SUPER_ADMIN", status="active", permissions_json={"permissions": []}))
+    target = create_user(db_session, email="pending-failure@example.com")
+    target.status = "DELETION_PENDING"
+    db_session.commit()
+    monkeypatch.setattr(settings, "auth_provider", "supabase")
+
+    def fail_delete(user_id, missing_ok=False):
+        raise HTTPException(status_code=502, detail="Auth unavailable")
+
+    monkeypatch.setattr("app.api.admin.delete_supabase_auth_user", fail_delete)
+    response = client.post(f"/admin/users/{target.id}/deletion-retry", headers=auth_headers(admin))
+
+    assert response.status_code == 502
+    assert db_session.get(User, target.id).status == "DELETION_PENDING"
 
 
 def test_admin_can_suspend_and_restore_event_owner(client, db_session):

@@ -108,6 +108,9 @@ def sync_supabase_user_profile(db: Session, auth_user: dict) -> User:
     user_id = UUID(auth_user["id"])
     metadata = auth_user.get("user_metadata") or {}
     email = normalize_email(auth_user["email"]) if auth_user.get("email") else None
+    requested_account_type = str(metadata.get("account_type") or "EVENT_OWNER").upper()
+    if requested_account_type not in {"EVENT_OWNER", "SERVICE_PROVIDER"}:
+        requested_account_type = "EVENT_OWNER"
     user = db.query(User).filter(User.id == user_id).first()
     if user:
         if email and not user.email:
@@ -118,7 +121,13 @@ def sync_supabase_user_profile(db: Session, auth_user: dict) -> User:
             user.name = metadata.get("name") or metadata.get("full_name")
         return user
 
-    user = User(id=user_id, email=email, phone=auth_user.get("phone"), name=metadata.get("name") or metadata.get("full_name"))
+    user = User(
+        id=user_id,
+        email=email,
+        phone=auth_user.get("phone"),
+        name=metadata.get("name") or metadata.get("full_name"),
+        account_type=requested_account_type,
+    )
     db.add(user)
     db.flush()
     return user
@@ -160,7 +169,7 @@ def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authenticated user does not exist")
     if user.status == "SUSPENDED":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your Ellenor Events account is suspended. Please contact support.")
-    if user.status in {"DELETED", "DELETION_PENDING"}:
+    if user.status in {"DELETED", "DELETION_PENDING"} or user.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This Ellenor Events account is no longer active.")
     return CurrentUser(user)
 

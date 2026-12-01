@@ -9,6 +9,10 @@ create table users (
   status text not null default 'ACTIVE' check (status in ('ACTIVE','SUSPENDED','DELETED','DELETION_PENDING')),
   deleted_at timestamptz,
   created_at timestamptz default now(),
+  check (
+    (status in ('ACTIVE','SUSPENDED','DELETION_PENDING') and deleted_at is null)
+    or (status = 'DELETED' and deleted_at is not null)
+  ),
   check (phone is not null or email is not null)
 );
 
@@ -801,13 +805,23 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  requested_account_type text;
 begin
-  insert into public.users (id, name, phone, email)
+  requested_account_type := upper(coalesce(new.raw_user_meta_data ->> 'account_type', 'EVENT_OWNER'));
+  if requested_account_type not in ('EVENT_OWNER', 'SERVICE_PROVIDER') then
+    requested_account_type := 'EVENT_OWNER';
+  end if;
+
+  insert into public.users (id, name, phone, email, account_type, status, deleted_at)
   values (
     new.id,
     coalesce(new.raw_user_meta_data ->> 'name', new.raw_user_meta_data ->> 'full_name'),
     new.phone,
-    new.email
+    new.email,
+    requested_account_type,
+    'ACTIVE',
+    null
   )
   on conflict (id) do update
   set
@@ -834,8 +848,11 @@ as $$
   select exists (
     select 1
     from public.staff_members sm
+    join public.users u on u.id = sm.user_id
     where sm.user_id = auth.uid()
       and sm.status = 'active'
+      and u.status = 'ACTIVE'
+      and u.deleted_at is null
       and (
         sm.role = 'SUPER_ADMIN'
         or required_permission is null
@@ -1004,29 +1021,6 @@ begin
   return project_id;
 end;
 $$;
-
-create or replace function public.grant_configured_super_admin()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if lower(coalesce(new.email, '')) = 'anjayluh.wakabi@gmail.com' then
-    insert into public.staff_members (user_id, role, status, permissions)
-    values (new.id, 'SUPER_ADMIN', 'active', '{"permissions": []}'::jsonb)
-    on conflict (user_id) do update
-    set role = 'SUPER_ADMIN', status = 'active';
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists grant_configured_super_admin_on_user on public.users;
-create trigger grant_configured_super_admin_on_user
-  after insert or update of email on public.users
-  for each row execute function public.grant_configured_super_admin();
-
 
 alter table project_guests enable row level security;
 alter table project_guest_invitations enable row level security;
@@ -1316,6 +1310,229 @@ create policy meeting_decisions_select_members on meeting_decisions for select u
 create policy meeting_decisions_mutate_managers on meeting_decisions for all using (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR','COMMITTEE_MEMBER']) or public.has_project_permission(project_id, 'meetings.manage')) with check (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR','COMMITTEE_MEMBER']) or public.has_project_permission(project_id, 'meetings.manage'));
 create policy meeting_documents_select_members on meeting_documents for select using (public.is_project_member(project_id));
 create policy meeting_documents_mutate_managers on meeting_documents for all using (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR','COMMITTEE_MEMBER']) or public.has_project_permission(project_id, 'meetings.manage')) with check (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR','COMMITTEE_MEMBER']) or public.has_project_permission(project_id, 'meetings.manage'));
+
+-- Account-lifecycle and provider-security corrections. These definitions mirror
+-- the forward correction migration and intentionally preserve existing staff rows.
+create or replace function public.is_active_application_user(target_user_id uuid)
+returns boolean language sql security definer set search_path = public stable as $$
+  select exists (
+    select 1 from public.users
+    where id = target_user_id and status = 'ACTIVE' and deleted_at is null
+  );
+$$;
+
+create or replace function public.is_customer_account_member(target_customer_account_id uuid)
+returns boolean language sql security definer set search_path = public stable as $$
+  select public.is_active_application_user(auth.uid())
+    and exists (
+      select 1 from public.customer_account_members cam
+      where cam.customer_account_id = target_customer_account_id
+        and cam.user_id = auth.uid()
+        and cam.status = 'ACTIVE'
+    );
+$$;
+
+create or replace function public.is_super_admin()
+returns boolean language sql security definer set search_path = public stable as $$
+  select exists (
+    select 1 from public.staff_members sm
+    join public.users u on u.id = sm.user_id
+    where sm.user_id = auth.uid()
+      and sm.role = 'SUPER_ADMIN'
+      and sm.status = 'active'
+      and u.status = 'ACTIVE'
+      and u.deleted_at is null
+  );
+$$;
+
+create or replace function public.is_platform_admin(required_permission text default null)
+returns boolean language sql security definer set search_path = public stable as $$
+  select exists (
+    select 1 from public.staff_members sm
+    join public.users u on u.id = sm.user_id
+    where sm.user_id = auth.uid()
+      and sm.status = 'active'
+      and u.status = 'ACTIVE'
+      and u.deleted_at is null
+      and (
+        sm.role = 'SUPER_ADMIN'
+        or required_permission is null
+        or (sm.permissions -> 'permissions') ? required_permission
+      )
+  );
+$$;
+
+create or replace function public.can_update_own_vendor_profile(target_user_id uuid, next_status text)
+returns boolean language sql security definer set search_path = public stable as $$
+  select target_user_id = auth.uid()
+    and next_status = (select status from public.vendor_profiles where user_id = target_user_id);
+$$;
+
+create or replace function public.can_update_own_profile(
+  target_user_id uuid,
+  next_account_type text,
+  next_status text,
+  next_deleted_at timestamptz
+)
+returns boolean language sql security definer set search_path = public stable as $$
+  select target_user_id = auth.uid()
+    and next_account_type = (select account_type from public.users where id = target_user_id)
+    and next_status = (select status from public.users where id = target_user_id)
+    and next_deleted_at is not distinct from (select deleted_at from public.users where id = target_user_id);
+$$;
+
+revoke all on function public.is_active_application_user(uuid) from public;
+grant execute on function public.is_active_application_user(uuid) to authenticated;
+revoke all on function public.is_customer_account_member(uuid) from public;
+grant execute on function public.is_customer_account_member(uuid) to authenticated;
+revoke all on function public.is_super_admin() from public;
+grant execute on function public.is_super_admin() to authenticated;
+revoke all on function public.is_platform_admin(text) from public;
+grant execute on function public.is_platform_admin(text) to authenticated;
+revoke all on function public.can_update_own_vendor_profile(uuid, text) from public;
+grant execute on function public.can_update_own_vendor_profile(uuid, text) to authenticated;
+revoke all on function public.can_update_own_profile(uuid, text, text, timestamptz) from public;
+grant execute on function public.can_update_own_profile(uuid, text, text, timestamptz) to authenticated;
+
+alter table public.vendor_profiles enable row level security;
+drop policy if exists vendor_profiles_public_read_active on public.vendor_profiles;
+create policy vendor_profiles_public_read_active on public.vendor_profiles
+  for select using (
+    user_id = auth.uid()
+    or (
+      status = 'active'
+      and exists (
+        select 1 from public.users u
+        where u.id = vendor_profiles.user_id
+          and u.account_type = 'SERVICE_PROVIDER'
+          and u.status = 'ACTIVE'
+          and u.deleted_at is null
+      )
+    )
+  );
+drop policy if exists vendor_profiles_self_insert on public.vendor_profiles;
+create policy vendor_profiles_self_insert on public.vendor_profiles
+  for insert with check (
+    user_id = auth.uid()
+    and public.is_active_application_user(auth.uid())
+    and exists (select 1 from public.users where id = auth.uid() and account_type = 'SERVICE_PROVIDER')
+  );
+drop policy if exists vendor_profiles_self_update on public.vendor_profiles;
+create policy vendor_profiles_self_update on public.vendor_profiles
+  for update using (user_id = auth.uid() and public.is_active_application_user(auth.uid()))
+  with check (user_id = auth.uid() and public.can_update_own_vendor_profile(user_id, status));
+drop policy if exists vendor_profiles_admin_manage on public.vendor_profiles;
+create policy vendor_profiles_admin_manage on public.vendor_profiles
+  for all using (public.is_platform_admin('admin.vendors.manage'))
+  with check (public.is_platform_admin('admin.vendors.manage'));
+
+revoke all on public.vendor_profiles from anon, authenticated;
+create or replace view public.vendor_profiles_public as
+select vp.user_id, vp.business_name, vp.category, vp.contact_email,
+       vp.contact_phone, vp.location, vp.bio, vp.status
+from public.vendor_profiles vp
+join public.users u on u.id = vp.user_id
+where vp.status = 'active'
+  and u.account_type = 'SERVICE_PROVIDER'
+  and u.status = 'ACTIVE'
+  and u.deleted_at is null;
+revoke all on public.vendor_profiles_public from public;
+grant select on public.vendor_profiles_public to anon, authenticated;
+
+drop policy if exists staff_members_mutate_permission_admins on public.staff_members;
+create policy staff_members_mutate_permission_admins on public.staff_members
+  for all using (public.is_platform_admin('admin.permissions.manage'))
+  with check (
+    public.is_platform_admin('admin.permissions.manage')
+    and (role <> 'SUPER_ADMIN' or public.is_super_admin())
+  );
+
+alter table public.users enable row level security;
+drop policy if exists users_insert_self on public.users;
+create policy users_insert_self on public.users
+  for insert with check (id = auth.uid() and account_type = 'EVENT_OWNER' and status = 'ACTIVE' and deleted_at is null);
+drop policy if exists users_update_self on public.users;
+create policy users_update_self on public.users
+  for update using (id = auth.uid())
+  with check (public.can_update_own_profile(id, account_type, status, deleted_at));
+
+alter table public.customer_accounts enable row level security;
+alter table public.customer_account_members enable row level security;
+alter table public.account_entitlements enable row level security;
+alter table public.projects enable row level security;
+drop policy if exists customer_accounts_select_members on public.customer_accounts;
+create policy customer_accounts_select_members on public.customer_accounts
+  for select using (public.is_customer_account_member(id) or public.is_platform_admin('admin.projects.view'));
+drop policy if exists customer_account_members_select_members on public.customer_account_members;
+create policy customer_account_members_select_members on public.customer_account_members
+  for select using (public.is_customer_account_member(customer_account_id) or public.is_platform_admin('admin.projects.view'));
+drop policy if exists account_entitlements_select_members on public.account_entitlements;
+create policy account_entitlements_select_members on public.account_entitlements
+  for select using (public.is_customer_account_member(customer_account_id) or public.is_platform_admin('admin.projects.view'));
+drop policy if exists projects_select_account_members on public.projects;
+create policy projects_select_account_members on public.projects
+  for select using (public.is_customer_account_member(customer_account_id));
+
+alter table public.billing_customers enable row level security;
+alter table public.customer_subscriptions enable row level security;
+alter table public.payment_transactions enable row level security;
+alter table public.payment_events enable row level security;
+alter table public.marketing_access_tokens enable row level security;
+alter table public.marketing_access_token_redemptions enable row level security;
+drop policy if exists billing_customers_select_members_admins on public.billing_customers;
+create policy billing_customers_select_members_admins on public.billing_customers
+  for select using (public.is_customer_account_member(customer_account_id) or public.is_platform_admin('admin.billing.view'));
+drop policy if exists customer_subscriptions_select_members_admins on public.customer_subscriptions;
+create policy customer_subscriptions_select_members_admins on public.customer_subscriptions
+  for select using (public.is_customer_account_member(customer_account_id) or public.is_platform_admin('admin.billing.view'));
+drop policy if exists payment_transactions_select_members_admins on public.payment_transactions;
+create policy payment_transactions_select_members_admins on public.payment_transactions
+  for select using (public.is_customer_account_member(customer_account_id) or public.is_platform_admin('admin.billing.view'));
+drop policy if exists payment_events_admin_select on public.payment_events;
+create policy payment_events_admin_select on public.payment_events
+  for select using (public.is_platform_admin('admin.billing.view'));
+drop policy if exists marketing_access_tokens_admin_select on public.marketing_access_tokens;
+create policy marketing_access_tokens_admin_select on public.marketing_access_tokens
+  for select using (public.is_platform_admin('admin.billing.view'));
+drop policy if exists marketing_token_redemptions_select_members_admins on public.marketing_access_token_redemptions;
+create policy marketing_token_redemptions_select_members_admins on public.marketing_access_token_redemptions
+  for select using (public.is_customer_account_member(customer_account_id) or public.is_platform_admin('admin.billing.view'));
+drop policy if exists customer_accounts_platform_admin_mutate on public.customer_accounts;
+create policy customer_accounts_platform_admin_mutate on public.customer_accounts
+  for all using (public.is_platform_admin('admin.projects.manage'))
+  with check (public.is_platform_admin('admin.projects.manage'));
+drop policy if exists customer_account_members_platform_admin_mutate on public.customer_account_members;
+create policy customer_account_members_platform_admin_mutate on public.customer_account_members
+  for all using (public.is_platform_admin('admin.projects.manage'))
+  with check (public.is_platform_admin('admin.projects.manage'));
+drop policy if exists account_entitlements_platform_admin_mutate on public.account_entitlements;
+create policy account_entitlements_platform_admin_mutate on public.account_entitlements
+  for all using (public.is_platform_admin('admin.projects.manage'))
+  with check (public.is_platform_admin('admin.projects.manage'));
+drop policy if exists billing_customers_admin_mutate on public.billing_customers;
+create policy billing_customers_admin_mutate on public.billing_customers
+  for all using (public.is_platform_admin('admin.billing.manage'))
+  with check (public.is_platform_admin('admin.billing.manage'));
+drop policy if exists customer_subscriptions_admin_mutate on public.customer_subscriptions;
+create policy customer_subscriptions_admin_mutate on public.customer_subscriptions
+  for all using (public.is_platform_admin('admin.billing.manage'))
+  with check (public.is_platform_admin('admin.billing.manage'));
+drop policy if exists payment_transactions_admin_mutate on public.payment_transactions;
+create policy payment_transactions_admin_mutate on public.payment_transactions
+  for all using (public.is_platform_admin('admin.billing.manage'))
+  with check (public.is_platform_admin('admin.billing.manage'));
+drop policy if exists payment_events_admin_mutate on public.payment_events;
+create policy payment_events_admin_mutate on public.payment_events
+  for all using (public.is_platform_admin('admin.billing.manage'))
+  with check (public.is_platform_admin('admin.billing.manage'));
+drop policy if exists marketing_access_tokens_admin_mutate on public.marketing_access_tokens;
+create policy marketing_access_tokens_admin_mutate on public.marketing_access_tokens
+  for all using (public.is_platform_admin('admin.billing.manage'))
+  with check (public.is_platform_admin('admin.billing.manage'));
+drop policy if exists marketing_token_redemptions_admin_mutate on public.marketing_access_token_redemptions;
+create policy marketing_token_redemptions_admin_mutate on public.marketing_access_token_redemptions
+  for all using (public.is_platform_admin('admin.billing.manage'))
+  with check (public.is_platform_admin('admin.billing.manage'));
 
 alter table tasks drop constraint fk_tasks_meeting_project;
 alter table tasks add constraint fk_tasks_meeting_project foreign key (meeting_id, project_id) references meetings(id, project_id) on delete restrict;

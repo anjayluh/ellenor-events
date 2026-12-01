@@ -7,7 +7,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import AuthMessage, AuthToken, AuthUser, ConfirmationResendRequest, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
 from app.api.dependencies import CurrentUser, get_current_user, trusted_backend_write
-from app.services.auth_service import confirm_supabase_password_reset, delete_supabase_auth_user, get_or_create_local_user, login_with_supabase_password, register_with_supabase_password, request_supabase_password_reset, resend_signup_confirmation, soft_delete_local_user
+from app.services.auth_service import confirm_supabase_password_reset, delete_supabase_auth_user, ensure_user_can_authenticate, get_or_create_local_user, login_with_supabase_password, register_with_supabase_password, request_supabase_password_reset, resend_signup_confirmation, soft_delete_local_user
 
 router = APIRouter()
 
@@ -27,6 +27,7 @@ def register(request: Request, payload: RegisterRequest, db: Session = Depends(g
         return serialize_auth_token(token, user)
 
     user = get_or_create_local_user(db, str(payload.email), name=payload.name, account_type=payload.account_type)
+    ensure_user_can_authenticate(user)
     token = create_access_token(user.id, extra_claims={"auth_provider": "local_dev"})
     db.commit()
     return serialize_auth_token(token, user)
@@ -42,6 +43,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthToken:
         return AuthToken(access_token=token, user=auth_user)
 
     user = get_or_create_local_user(db, str(payload.email))
+    ensure_user_can_authenticate(user)
     token = create_access_token(user.id, extra_claims={"auth_provider": "local_dev"})
     db.commit()
     return serialize_auth_token(token, user)
@@ -89,7 +91,7 @@ def delete_my_account(current_user: CurrentUser = Depends(get_current_user), db:
         with trusted_backend_write(db):
             user.status = "DELETION_PENDING"
             db.commit()
-        delete_supabase_auth_user(current_user.id)
+        delete_supabase_auth_user(current_user.id, missing_ok=True)
     with trusted_backend_write(db):
         soft_delete_local_user(db, user)
     db.commit()

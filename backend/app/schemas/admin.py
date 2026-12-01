@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr
@@ -6,9 +7,9 @@ from pydantic import BaseModel, ConfigDict, EmailStr
 
 class AdminPermissionGrant(BaseModel):
     email: EmailStr
-    role: str = "STAFF_VIEWER"
+    role: Literal["SUPER_ADMIN", "PLATFORM_ADMIN", "OPERATIONS_MANAGER", "SUPPORT_AGENT", "STAFF_VIEWER"] = "STAFF_VIEWER"
     permissions: list[str] = []
-    status: str = "active"
+    status: Literal["active", "inactive"] = "active"
 
 
 class StaffMemberRead(BaseModel):
@@ -35,7 +36,11 @@ class UserAdminRead(BaseModel):
 
 
 class UserStatusUpdate(BaseModel):
-    status: str
+    status: Literal["ACTIVE", "SUSPENDED"]
+
+
+class VendorProfileStatusUpdate(BaseModel):
+    status: Literal["active", "hidden", "suspended"]
 
 
 class AuditLogRead(BaseModel):
