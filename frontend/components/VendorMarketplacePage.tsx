@@ -6,8 +6,8 @@ import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader } from "./EventWorkspaceGuard";
 
-type VendorProfile = { user_id: string; business_name: string; category: string; contact_email?: string | null; contact_phone?: string | null; location?: string | null; bio?: string | null; payment_details?: string | null; status: string };
-type Portfolio = { id: string; title: string; image_url: string; description?: string | null };
+type VendorProfile = { user_id: string; business_name: string; category: string; contact_email?: string | null; contact_phone?: string | null; location?: string | null; bio?: string | null; status: string };
+type Portfolio = { id: string; title: string; image_url: string; caption?: string | null };
 
 function canBook(project?: Project | null) {
   return Boolean(project?.role === "OWNER" || project?.role === "PARTNER" || project?.role === "COMMITTEE_CHAIR" || project?.permissions?.includes("vendors.manage"));

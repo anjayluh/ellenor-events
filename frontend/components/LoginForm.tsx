@@ -76,7 +76,7 @@ export function LoginForm() {
         setConfirmation({ email, kind: "existing" });
         setMode("login");
         setPassword("");
-        setMessage("This email already has an Ellenor Events account.");
+        setMessage("This email already has an account with Ellenor Events.");
       } else if (errorMessage.toLowerCase().includes("not confirmed") || errorMessage.toLowerCase().includes("confirmation")) {
         setConfirmation({ email, kind: "unconfirmed" });
         setMessage("Your email address needs confirmation before you can sign in.");

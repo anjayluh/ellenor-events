@@ -1,15 +1,15 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { apiDelete, apiGet, apiPost, apiPut } from "../lib/api";
+import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from "../lib/api";
 
 type VendorProfile = { user_id: string; business_name: string; category: string; contact_email?: string | null; contact_phone?: string | null; location?: string | null; bio?: string | null; payment_details?: string | null; status: string };
-type Portfolio = { id: string; title: string; image_url: string; description?: string | null };
-type Booking = { id: string; project_id: string; vendor_user_id: string; status: string; meeting_requested_at?: string | null; meeting_notes?: string | null; quoted_amount: number; agreed_amount: number };
+type Portfolio = { id: string; title: string; image_url: string; caption?: string | null };
+type Booking = { id: string; project_id: string; vendor_user_id: string; status: string; meeting_requested_at?: string | null; meeting_notes?: string | null; project_title?: string | null; event_date?: string | null };
 type Payment = { id: string; booking_id: string; amount: number; received_at?: string | null; payment_method?: string | null; payment_reference?: string | null; notes?: string | null };
 
-type ProfileForm = { business_name: string; category: string; contact_email: string; contact_phone: string; location: string; bio: string; payment_details: string; status: string };
-const emptyProfile: ProfileForm = { business_name: "", category: "", contact_email: "", contact_phone: "", location: "", bio: "", payment_details: "", status: "active" };
+type ProfileForm = { business_name: string; category: string; contact_email: string; contact_phone: string; location: string; bio: string; payment_details: string };
+const emptyProfile: ProfileForm = { business_name: "", category: "", contact_email: "", contact_phone: "", location: "", bio: "", payment_details: "" };
 const money = (value: number) => `UGX ${Number(value).toLocaleString()}`;
 
 export function VendorPortalPage() {
@@ -18,7 +18,7 @@ export function VendorPortalPage() {
   const [portfolio, setPortfolio] = useState<Portfolio[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [payments, setPayments] = useState<Record<string, Payment[]>>({});
-  const [portfolioForm, setPortfolioForm] = useState({ title: "", image_url: "", description: "" });
+  const [portfolioForm, setPortfolioForm] = useState({ title: "", image_url: "", caption: "" });
   const [paymentForm, setPaymentForm] = useState({ booking_id: "", amount: "", received_at: "", payment_method: "mobile_money", payment_reference: "", notes: "" });
   const [notice, setNotice] = useState("Create your vendor profile, showcase work, and track event bookings.");
   const [processing, setProcessing] = useState<string | null>(null);
@@ -34,8 +34,7 @@ export function VendorPortalPage() {
         contact_phone: nextProfile.contact_phone ?? "",
         location: nextProfile.location ?? "",
         bio: nextProfile.bio ?? "",
-        payment_details: nextProfile.payment_details ?? "",
-        status: nextProfile.status
+        payment_details: nextProfile.payment_details ?? ""
       });
       const [nextPortfolio, nextBookings] = await Promise.all([apiGet<Portfolio[]>("/vendors/portal/portfolio"), apiGet<Booking[]>("/vendors/portal/bookings")]);
       setPortfolio(nextPortfolio);
@@ -66,8 +65,7 @@ export function VendorPortalPage() {
         contact_phone: profileForm.contact_phone.trim() || null,
         location: profileForm.location.trim() || null,
         bio: profileForm.bio.trim() || null,
-        payment_details: profileForm.payment_details.trim() || null,
-        status: profileForm.status
+        payment_details: profileForm.payment_details.trim() || null
       });
       setNotice("Vendor profile saved.");
       await loadPortal();
@@ -84,7 +82,7 @@ export function VendorPortalPage() {
     setProcessing("portfolio");
     try {
       await apiPost<Portfolio, typeof portfolioForm>("/vendors/portal/portfolio", portfolioForm);
-      setPortfolioForm({ title: "", image_url: "", description: "" });
+      setPortfolioForm({ title: "", image_url: "", caption: "" });
       setNotice("Portfolio item added.");
       await loadPortal();
     } catch (error) {
@@ -100,6 +98,24 @@ export function VendorPortalPage() {
     try {
       await apiDelete<{ status: string }>(`/vendors/portal/portfolio/${itemId}`);
       await loadPortal();
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  async function downloadCalendar(bookingId: string) {
+    setProcessing(`calendar-${bookingId}`);
+    try {
+      const { blob, filename } = await apiDownload(`/vendors/portal/bookings/${bookingId}/calendar.ics`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename ?? "ellenor-provider-meeting.ics";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice("Calendar file downloaded.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not download the calendar file.");
     } finally {
       setProcessing(null);
     }
@@ -148,11 +164,11 @@ export function VendorPortalPage() {
             <button className="primaryButton" data-icon="✓" disabled={!profileValid} type="submit">{processing === "profile" ? "Saving..." : "Save profile"}</button>
           </form><p>{notice}</p>
         </article>
-        <article className="panel actionPanel"><p className="eyebrow">Portfolio</p><h2>Add work photos</h2><form className="stack" onSubmit={addPortfolio}><label className="formField">Title<input value={portfolioForm.title} onChange={(event) => setPortfolioForm((current) => ({ ...current, title: event.target.value }))} /></label><label className="formField">Image URL<input value={portfolioForm.image_url} onChange={(event) => setPortfolioForm((current) => ({ ...current, image_url: event.target.value }))} placeholder="https://..." /><span className="helperText">Use a public image URL from free storage.</span></label><label className="formField">Description<input value={portfolioForm.description} onChange={(event) => setPortfolioForm((current) => ({ ...current, description: event.target.value }))} /></label><button className="primaryButton" data-icon="+" disabled={!portfolioValid} type="submit">{processing === "portfolio" ? "Adding..." : "Add photo"}</button></form></article>
+        <article className="panel actionPanel"><p className="eyebrow">Portfolio</p><h2>Add work photos</h2><form className="stack" onSubmit={addPortfolio}><label className="formField">Title<input value={portfolioForm.title} onChange={(event) => setPortfolioForm((current) => ({ ...current, title: event.target.value }))} /></label><label className="formField">Image URL<input value={portfolioForm.image_url} onChange={(event) => setPortfolioForm((current) => ({ ...current, image_url: event.target.value }))} placeholder="https://..." /><span className="helperText">Use a public image URL from free storage.</span></label><label className="formField">Caption<input value={portfolioForm.caption} onChange={(event) => setPortfolioForm((current) => ({ ...current, caption: event.target.value }))} /></label><button className="primaryButton" data-icon="+" disabled={!portfolioValid} type="submit">{processing === "portfolio" ? "Adding..." : "Add photo"}</button></form></article>
       </section>
-      <section className="grid threeColumns">{portfolio.map((item) => <article className="panel resourceCard" key={item.id}><div aria-label={item.title} className="portfolioImage imagePreview" role="img" style={{ backgroundImage: `url(${item.image_url})` }} /><h2>{item.title}</h2><p>{item.description}</p><button className="ghostButton danger" data-icon="−" disabled={Boolean(processing)} type="button" onClick={() => void deletePortfolio(item.id)}>Delete</button></article>)}</section>
+      <section className="grid threeColumns">{portfolio.map((item) => <article className="panel resourceCard" key={item.id}><div aria-label={item.title} className="portfolioImage imagePreview" role="img" style={{ backgroundImage: `url(${item.image_url})` }} /><h2>{item.title}</h2><p>{item.caption}</p><button className="ghostButton danger" data-icon="−" disabled={Boolean(processing)} type="button" onClick={() => void deletePortfolio(item.id)}>Delete</button></article>)}</section>
       <section className="grid twoColumns">
-        <article className="panel tablePanel"><p className="eyebrow">Bookings</p><h2>Events that booked you</h2><div className="tableScroller"><table className="dataTable"><thead><tr><th>Event</th><th>Status</th><th>Meeting</th><th>Amounts</th><th>Payments</th></tr></thead><tbody>{bookings.map((booking) => <tr key={booking.id}><td>{booking.project_id}</td><td>{booking.status.replaceAll("_", " ")}</td><td>{booking.meeting_requested_at ?? "Not scheduled"}<small>{booking.meeting_notes}</small></td><td>Quoted {money(booking.quoted_amount)}<small>Agreed {money(booking.agreed_amount)}</small></td><td><button className="ghostButton" data-icon="▦" type="button" onClick={() => { setPaymentForm((current) => ({ ...current, booking_id: booking.id })); void loadPayments(booking.id); }}>Payments</button></td></tr>)}</tbody></table></div></article>
+        <article className="panel tablePanel"><p className="eyebrow">Bookings</p><h2>Events that booked you</h2><div className="tableScroller"><table className="dataTable"><thead><tr><th>Event</th><th>Status</th><th>Meeting</th><th>Calendar</th><th>Payments</th></tr></thead><tbody>{bookings.map((booking) => <tr key={booking.id}><td>{booking.project_title ?? "Event"}<small>{booking.event_date ?? "Date not set"}</small></td><td>{booking.status.replaceAll("_", " ")}</td><td>{booking.meeting_requested_at ? new Date(booking.meeting_requested_at).toLocaleString() : "Not scheduled"}<small>{booking.meeting_notes}</small></td><td><button className="ghostButton" disabled={!booking.meeting_requested_at || Boolean(processing)} type="button" onClick={() => void downloadCalendar(booking.id)}>{processing === `calendar-${booking.id}` ? "Preparing..." : "Add to calendar"}</button></td><td><button className="ghostButton" data-icon="▦" type="button" onClick={() => { setPaymentForm((current) => ({ ...current, booking_id: booking.id })); void loadPayments(booking.id); }}>Payments</button></td></tr>)}</tbody></table></div></article>
         <article className="panel actionPanel"><p className="eyebrow">Payments</p><h2>Record received payment</h2><form className="stack" onSubmit={recordPayment}><label className="formField">Booking<select value={paymentForm.booking_id} onChange={(event) => setPaymentForm((current) => ({ ...current, booking_id: event.target.value }))}><option value="">Choose booking</option>{bookings.map((booking) => <option key={booking.id} value={booking.id}>{booking.project_id} · {booking.status}</option>)}</select></label><label className="formField">Amount<input inputMode="numeric" value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} /></label><label className="formField">Received date<input type="date" value={paymentForm.received_at} onChange={(event) => setPaymentForm((current) => ({ ...current, received_at: event.target.value }))} /></label><label className="formField">Method<input value={paymentForm.payment_method} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_method: event.target.value }))} /></label><label className="formField">Reference<input value={paymentForm.payment_reference} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_reference: event.target.value }))} /></label><button className="primaryButton" data-icon="+" disabled={!paymentValid} type="submit">{processing === "payment" ? "Recording..." : "Record payment"}</button></form>{paymentForm.booking_id && payments[paymentForm.booking_id]?.map((payment) => <p key={payment.id}>{money(payment.amount)} · {payment.payment_method ?? "method not set"}</p>)}</article>
       </section>
     </section>

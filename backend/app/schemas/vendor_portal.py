@@ -12,11 +12,24 @@ class VendorProfileUpsert(BaseModel):
     location: str | None = None
     bio: str | None = None
     payment_details: str | None = None
-    status: str = "active"
 
 
 class VendorProfileRead(VendorProfileUpsert):
     user_id: UUID
+    status: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class VendorProfilePublicRead(BaseModel):
+    user_id: UUID
+    business_name: str
+    category: str
+    contact_email: str | None = None
+    contact_phone: str | None = None
+    location: str | None = None
+    bio: str | None = None
+    status: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -54,6 +67,8 @@ class VendorBookingRead(BaseModel):
     status: str
     meeting_requested_at: datetime | None = None
     meeting_notes: str | None = None
+    project_title: str | None = None
+    event_date: date | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
