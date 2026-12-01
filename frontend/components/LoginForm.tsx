@@ -71,7 +71,8 @@ export function LoginForm() {
       router.replace(result.user.account_type === "SERVICE_PROVIDER" ? "/vendor-portal" : "/");
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "We could not complete that step. Please check your details and try again.";
-      if (mode === "register" && errorMessage.toLowerCase().includes("already exists")) {
+      const normalizedErrorMessage = errorMessage.toLowerCase();
+      if (mode === "register" && (normalizedErrorMessage.includes("already exists") || normalizedErrorMessage.includes("confirmed ellenor events account"))) {
         setConfirmation({ email, kind: "existing" });
         setMode("login");
         setPassword("");
@@ -188,10 +189,11 @@ export function LoginForm() {
             </>
           ) : (
             <>
-              <p className="eyebrow">Account found</p>
-              <h2>This email already has an account.</h2>
-              <p>Choose <strong>Sign in</strong> below. If the account is confirmed, you can continue immediately.</p>
-              <p>If it is not confirmed yet, check <strong>{confirmation.email}</strong> for the confirmation link, open it, then return here and sign in.</p>
+              <p className="eyebrow">You are ready to sign in</p>
+              <h2>This email already has a confirmed account.</h2>
+              <p>Your Ellenor Events account is ready. Choose <strong>Sign in</strong> below to continue to your workspace.</p>
+              <p>If you do not remember your password, choose <strong>Reset password</strong> and we will send a secure reset link.</p>
+              <button className="secondaryButton light" type="button" onClick={() => selectMode("login")}>Go to sign in</button>
             </>
           )}
           <button className="secondaryButton light" type="button" onClick={() => selectMode("login")}>Return to sign in</button>

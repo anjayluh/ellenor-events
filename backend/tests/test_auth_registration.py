@@ -21,6 +21,31 @@ class RejectedResponse(ErrorResponse):
         raise httpx.HTTPStatusError("rejected", request=httpx.Request("POST", "https://example.com"), response=self)
 
 
+class ExistingAccountResponse:
+    def json(self):
+        return {
+            "id": "4244a39f-8b81-4499-ba1f-946e10511290",
+            "email": "person@example.com",
+            "identities": [],
+        }
+
+    def raise_for_status(self):
+        return None
+
+
+class ExistingAccountAdminResponse:
+    status_code = 200
+
+    def __init__(self, confirmed_at: str | None):
+        self.confirmed_at = confirmed_at
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return {"email_confirmed_at": self.confirmed_at}
+
+
 @pytest.mark.parametrize(
     ("payload", "expected_status", "expected_detail"),
     [
@@ -60,6 +85,44 @@ def test_registration_explains_existing_account_state(
 
     assert exc_info.value.status_code == expected_status
     assert exc_info.value.detail == expected_detail
+
+
+def test_registration_identifies_confirmed_supabase_obfuscated_existing_account(db_session, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
+    monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: ExistingAccountResponse())
+    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminResponse("2026-08-26T10:46:04Z"))
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == "This email already has a confirmed Ellenor Events account. Please sign in instead."
+
+
+def test_registration_explains_existing_unconfirmed_supabase_account(db_session, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
+    monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: ExistingAccountResponse())
+    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminResponse(None))
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 403
+    assert "still needs email confirmation" in exc_info.value.detail
 
 
 def test_registration_uses_configured_frontend_confirmation_url(db_session, monkeypatch):
