@@ -145,6 +145,7 @@ def test_remote_project_creation_entitlement_denial_returns_clean_error(monkeypa
     class FakeDb:
         def __init__(self):
             self.rolled_back = False
+            self.info = {}
 
         def get_bind(self):
             return FakeBind()
