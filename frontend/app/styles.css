@@ -190,6 +190,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .segmentedControl button.active { background: white; box-shadow: 0 8px 24px rgba(53, 21, 93, 0.12); }
 .panel label { color: var(--purple); display: grid; font-weight: 800; gap: 8px; }
 .formField { display: grid; gap: 7px; }
+.passwordInputRow { align-items: center; display: flex; position: relative; }
+.passwordInputRow input { flex: 1; padding-right: 72px; }
+.passwordToggle { background: transparent; border: 0; color: var(--purple); cursor: pointer; font-size: 0.86rem; font-weight: 700; padding: 8px 12px; position: absolute; right: 4px; }
+.passwordToggle:hover { color: var(--gold); }
 .formField input, .formField select, .panel input, .panel select, .authPanel input {
   background: var(--surface);
   border: 1px solid var(--border);

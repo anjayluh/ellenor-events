@@ -21,6 +21,10 @@ class RejectedResponse(ErrorResponse):
         raise httpx.HTTPStatusError("rejected", request=httpx.Request("POST", "https://example.com"), response=self)
 
 
+class ServiceUnavailableResponse(RejectedResponse):
+    status_code = 500
+
+
 class ExistingAccountResponse:
     def json(self):
         return {
@@ -85,6 +89,26 @@ def test_registration_explains_existing_account_state(
 
     assert exc_info.value.status_code == expected_status
     assert exc_info.value.detail == expected_detail
+
+
+def test_registration_explains_confirmation_service_failure(db_session, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(
+        "app.services.auth_service.httpx.post",
+        lambda *args, **kwargs: ServiceUnavailableResponse({"msg": "Error sending confirmation email"}),
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 503
+    assert "email confirmation could not be completed" in exc_info.value.detail
 
 
 def test_registration_identifies_confirmed_supabase_obfuscated_existing_account(db_session, monkeypatch):

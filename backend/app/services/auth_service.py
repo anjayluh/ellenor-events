@@ -166,6 +166,11 @@ def register_with_supabase_password(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account already exists for this email. Please sign in instead.") from exc
         if "not confirmed" in normalized_message:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is not confirmed. Check the email address used to sign up for the confirmation link, then return here to sign in.") from exc
+        if exc.response.status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Account creation is temporarily unavailable because email confirmation could not be completed. Please try again in a few minutes.",
+            ) from exc
         raise HTTPException(status_code=exc.response.status_code, detail="Supabase Auth rejected account creation") from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable") from exc

@@ -30,6 +30,9 @@ function userFacingMessage(status: number, detail: unknown): string {
   if (normalized.includes("supabase auth rejected account creation")) {
     return "We could not create your account yet. Check your details and try again. If you already used this email, choose Sign in or Reset password instead.";
   }
+  if (normalized.includes("email confirmation could not be completed")) {
+    return "We could not finish creating your account because the confirmation email service is temporarily unavailable. Please try again in a few minutes.";
+  }
   if (normalized.includes("not confirmed") || normalized.includes("email address is not confirmed") || normalized.includes("confirm the email")) {
     return "Your account is not confirmed yet. Check the email address you signed up with for the confirmation link, then return here to sign in.";
   }

@@ -18,6 +18,9 @@ export function LoginForm() {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [name, setName] = useState("");
   const [accountType, setAccountType] = useState<"EVENT_OWNER" | "SERVICE_PROVIDER">("EVENT_OWNER");
   const [message, setMessage] = useState("Sign in to continue to your Ellenor Events workspace.");
@@ -34,14 +37,16 @@ export function LoginForm() {
 
   const emailError = email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "Enter a valid email address." : "";
   const passwordError = password && password.length < 8 ? "Password must be at least 8 characters." : "";
+  const confirmPasswordError = mode === "register" && confirmPassword && confirmPassword !== password ? "Passwords do not match." : "";
   const nameError = mode === "register" && name && name.trim().length < 2 ? "Display name must be at least 2 characters." : "";
 
   const isValid = useMemo(() => {
     const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const hasPassword = mode === "reset" || password.length >= 8;
+    const hasMatchingPassword = mode !== "register" || (confirmPassword.length > 0 && confirmPassword === password);
     const hasNameIfRegistering = mode !== "register" || name.trim().length >= 2;
-    return hasEmail && hasPassword && hasNameIfRegistering && !emailError && !passwordError && !nameError;
-  }, [email, password, name, mode, emailError, passwordError, nameError]);
+    return hasEmail && hasPassword && hasMatchingPassword && hasNameIfRegistering && !emailError && !passwordError && !confirmPasswordError && !nameError;
+  }, [email, password, confirmPassword, name, mode, emailError, passwordError, confirmPasswordError, nameError]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,6 +96,9 @@ export function LoginForm() {
   function selectMode(nextMode: Mode) {
     setMode(nextMode);
     setConfirmation(null);
+    setConfirmPassword("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
     setMessage(
       nextMode === "login"
         ? "Sign in to continue to your Ellenor Events workspace."
@@ -145,11 +153,25 @@ export function LoginForm() {
         ) : (
           <label className="formField">
             Password
-            <input id="auth-password" value={password} onBlur={() => setTouched((current) => ({ ...current, password: true }))} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} aria-describedby="auth-password-help" aria-invalid={Boolean(passwordError)} />
+            <div className="passwordInputRow">
+              <input id="auth-password" value={password} onBlur={() => setTouched((current) => ({ ...current, password: true }))} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} aria-describedby="auth-password-help" aria-invalid={Boolean(passwordError)} />
+              <button className="passwordToggle" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button>
+            </div>
             <span className="helperText" id="auth-password-help">{mode === "register" ? "Use at least 8 characters. Keep it somewhere safe." : "Use the password you created for Ellenor Events."}</span>
             {touched.password && passwordError ? <span className="errorText">{passwordError}</span> : null}
           </label>
         )}
+        {mode === "register" ? (
+          <label className="formField">
+            Confirm password
+            <div className="passwordInputRow">
+              <input id="auth-confirm-password" value={confirmPassword} onBlur={() => setTouched((current) => ({ ...current, confirmPassword: true }))} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Type your password again" type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" aria-describedby="auth-confirm-password-help" aria-invalid={Boolean(confirmPasswordError)} />
+              <button className="passwordToggle" type="button" onClick={() => setShowConfirmPassword((current) => !current)} aria-label={showConfirmPassword ? "Hide confirmed password" : "Show confirmed password"}>{showConfirmPassword ? "Hide" : "Show"}</button>
+            </div>
+            <span className="helperText" id="auth-confirm-password-help">Enter it again so you can catch typing mistakes before continuing.</span>
+            {touched.confirmPassword && confirmPasswordError ? <span className="errorText">{confirmPasswordError}</span> : null}
+          </label>
+        ) : null}
         <p className="authFormGuidance" aria-live="polite">{formGuidance}</p>
         <button className="primaryButton" disabled={!isValid || isSubmitting} type="submit">
           {isSubmitting ? (mode === "reset" ? "Sending..." : mode === "login" ? "Signing in..." : "Creating...") : (mode === "reset" ? "Send reset link" : mode === "login" ? "Sign in" : "Create account")}
