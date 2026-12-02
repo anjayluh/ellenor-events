@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiPost } from "../lib/api";
 import { saveSession } from "../lib/session";
 import type { AuthMessage, AuthToken } from "../lib/types";
+import { Icon } from "./Icon";
 
 type Mode = "login" | "register" | "reset";
 
@@ -79,7 +80,7 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "We could not complete that step. Please check your details and try again.";
       const normalizedErrorMessage = errorMessage.toLowerCase();
-      if (mode === "register" && (normalizedErrorMessage.includes("already exists") || normalizedErrorMessage.includes("confirmed ellenor events account"))) {
+      if (mode === "register" && (normalizedErrorMessage.includes("already exists") || normalizedErrorMessage.includes("already confirmed") || normalizedErrorMessage.includes("confirmed ellenor events account"))) {
         setConfirmation({ email, kind: "existing" });
         setMode("login");
         setPassword("");
@@ -117,7 +118,15 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
       const result = await apiPost<AuthMessage, { email: string }>("/auth/confirmation/resend", { email: emailToConfirm });
       setMessage(result.message);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "We could not request another confirmation email yet.");
+      const errorMessage = error instanceof Error ? error.message : "We could not request another confirmation email yet.";
+      if (errorMessage.toLowerCase().includes("already confirmed") || errorMessage.toLowerCase().includes("already verified")) {
+        setConfirmation({ email: emailToConfirm, kind: "existing" });
+        setMode("login");
+        setPassword("");
+        setMessage("Your email is already confirmed. Please sign in instead.");
+        return;
+      }
+      setMessage(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -169,7 +178,7 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
             Password
             <div className="passwordInputRow">
               <input id="auth-password" value={password} onBlur={() => setTouched((current) => ({ ...current, password: true }))} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} aria-describedby="auth-password-help" aria-invalid={Boolean(passwordError)} />
-              <button className="passwordToggle" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button>
+              <button className="passwordToggle" type="button" onClick={() => setShowPassword((current) => !current)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}><Icon name={showPassword ? "eye-off" : "eye"} size={18} /></button>
             </div>
             <span className="helperText" id="auth-password-help">{mode === "register" ? "Use at least 8 characters. Keep it somewhere safe." : "Use the password you created for Ellenor Events."}</span>
             {touched.password && passwordError ? <span className="errorText">{passwordError}</span> : null}
@@ -180,7 +189,7 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
             Confirm password
             <div className="passwordInputRow">
               <input id="auth-confirm-password" value={confirmPassword} onBlur={() => setTouched((current) => ({ ...current, confirmPassword: true }))} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Type your password again" type={showConfirmPassword ? "text" : "password"} autoComplete="new-password" aria-describedby="auth-confirm-password-help" aria-invalid={Boolean(confirmPasswordError)} />
-              <button className="passwordToggle" type="button" onClick={() => setShowConfirmPassword((current) => !current)} aria-label={showConfirmPassword ? "Hide confirmed password" : "Show confirmed password"}>{showConfirmPassword ? "Hide" : "Show"}</button>
+              <button className="passwordToggle" type="button" onClick={() => setShowConfirmPassword((current) => !current)} aria-label={showConfirmPassword ? "Hide confirmed password" : "Show confirmed password"} title={showConfirmPassword ? "Hide confirmed password" : "Show confirmed password"}><Icon name={showConfirmPassword ? "eye-off" : "eye"} size={18} /></button>
             </div>
             <span className="helperText" id="auth-confirm-password-help">Enter it again so you can catch typing mistakes before continuing.</span>
             {touched.confirmPassword && confirmPasswordError ? <span className="errorText">{confirmPasswordError}</span> : null}
