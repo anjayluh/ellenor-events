@@ -25,11 +25,17 @@ def request_origin(request: Request) -> str | None:
     if request.headers.get("x-vercel-id") or vercel_host:
         return settings.production_frontend_url
     if not forwarded_host:
-        return None
+        hostname = request.url.hostname
+        if hostname and hostname not in {"localhost", "127.0.0.1", "::1"}:
+            return settings.production_frontend_url
+        return settings.frontend_url
     forwarded_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
     if forwarded_host.endswith(".vercel.app"):
         return settings.production_frontend_url
-    return f"{forwarded_proto}://{forwarded_host}"
+    forwarded_hostname = forwarded_host.rsplit(":", 1)[0].strip("[]").lower()
+    if forwarded_hostname not in {"localhost", "127.0.0.1", "::1"}:
+        return settings.production_frontend_url
+    return settings.frontend_url or f"{forwarded_proto}://{forwarded_host}"
 
 
 def serialize_auth_token(token: str, user) -> AuthToken:

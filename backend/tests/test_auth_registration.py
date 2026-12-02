@@ -60,6 +60,22 @@ def test_request_origin_uses_explicit_browser_origin_header():
     assert request_origin(request) == "http://localhost:3000"
 
 
+def test_request_origin_falls_back_to_production_for_remote_runtime_without_origin():
+    request = Request(
+        {
+            "type": "http",
+            "headers": [(b"host", b"backend.internal")],
+            "method": "POST",
+            "path": "/auth/register",
+            "scheme": "http",
+            "server": ("backend.internal", 80),
+            "client": ("127.0.0.1", 1234),
+        }
+    )
+
+    assert request_origin(request) == "https://ellenor-events.vercel.app"
+
+
 class ErrorResponse:
     status_code = 400
 
