@@ -1,4 +1,5 @@
 import httpx
+import pytest
 from fastapi import HTTPException
 from uuid import uuid4
 
@@ -228,3 +229,22 @@ def test_confirmation_resend_uses_safe_origin_and_records_rate_limit(db_session,
     assert "redirect_to=http%3A%2F%2Flocalhost%3A3000%2Flogin" in captured["url"]
     challenge = db_session.query(AuthChallenge).one()
     assert challenge.purpose == "signup_confirmation"
+
+
+def test_confirmation_resend_explains_when_account_is_already_confirmed(db_session, monkeypatch):
+    from app.core.config import settings
+
+    user = create_user(db_session, email="confirmed@example.com")
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
+    monkeypatch.setattr(
+        "app.services.auth_service.lookup_supabase_auth_user",
+        lambda user_id: {"id": user_id, "email_confirmed_at": "2026-12-02T10:35:16Z"},
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        resend_signup_confirmation(db_session, ConfirmationResendRequest(email="confirmed@example.com"))
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == "This Ellenor Events account is already confirmed. Please sign in instead."

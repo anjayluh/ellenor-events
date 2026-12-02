@@ -239,6 +239,11 @@ def resend_signup_confirmation(
     from datetime import datetime, timedelta, timezone
 
     contact = normalize_email(str(payload.email))
+    local_user = db.query(User).filter(User.email == contact).first()
+    if local_user:
+        auth_user = lookup_supabase_auth_user(str(local_user.id))
+        if auth_user and (auth_user.get("email_confirmed_at") or auth_user.get("confirmed_at")):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This Ellenor Events account is already confirmed. Please sign in instead.")
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=settings.otp_rate_limit_window_minutes)
     recent = (
         db.query(AuthChallenge)
