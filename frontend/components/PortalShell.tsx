@@ -8,7 +8,7 @@ export function PortalShell({ children }: Readonly<{ children: React.ReactNode }
       <header className="header">
         <div className="headerInner">
           <Link className="brand" href="/">
-            <Image className="brandLogo" src="/assets/ellenor-events-logo-64.png" alt="" width={38} height={38} priority />
+            <Image className="brandLogo" src="/assets/ellenor-events-logo-64.png" alt="" width={38} height={38} priority unoptimized />
             <span>Ellenor Events</span>
           </Link>
           <AuthNav />
