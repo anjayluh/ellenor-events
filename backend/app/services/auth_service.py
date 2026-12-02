@@ -7,6 +7,8 @@ from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, status
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -118,6 +120,20 @@ def lookup_supabase_auth_user_by_email(email: str) -> dict | None:
         if len(users) < per_page:
             return None
         page += 1
+
+
+def lookup_auth_user_from_database(db: Session, email: str) -> dict | None:
+    try:
+        row = db.execute(
+            text(
+                "SELECT id::text AS id, email, email_confirmed_at, confirmed_at "
+                "FROM auth.users WHERE lower(email) = lower(:email) LIMIT 1"
+            ),
+            {"email": normalize_email(email)},
+        ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    return dict(row) if row else None
 
 
 def password_reset_redirect_url(request_origin: str | None = None) -> str:
@@ -276,6 +292,8 @@ def resend_signup_confirmation(
         auth_user = lookup_supabase_auth_user(str(local_user.id))
     if not auth_user:
         auth_user = lookup_supabase_auth_user_by_email(contact)
+    if not auth_user:
+        auth_user = lookup_auth_user_from_database(db, contact)
     if auth_user and (auth_user.get("email_confirmed_at") or auth_user.get("confirmed_at")):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This Ellenor Events account is already confirmed. Please sign in instead.")
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=settings.otp_rate_limit_window_minutes)
