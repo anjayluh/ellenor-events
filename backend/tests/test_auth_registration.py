@@ -50,6 +50,27 @@ class ExistingAccountAdminResponse:
         return {"email_confirmed_at": self.confirmed_at}
 
 
+class ExistingAccountAdminListResponse:
+    status_code = 200
+
+    def __init__(self, confirmed_at: str | None):
+        self.confirmed_at = confirmed_at
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return {
+            "users": [
+                {
+                    "id": "2c823c7f-29ca-48e3-ae9c-8e933a596981",
+                    "email": "person@example.com",
+                    "email_confirmed_at": self.confirmed_at,
+                }
+            ]
+        }
+
+
 @pytest.mark.parametrize(
     ("payload", "expected_status", "expected_detail"),
     [
@@ -118,7 +139,7 @@ def test_registration_identifies_confirmed_supabase_obfuscated_existing_account(
     monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
     monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
     monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: ExistingAccountResponse())
-    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminResponse("2026-08-26T10:46:04Z"))
+    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminListResponse("2026-08-26T10:46:04Z"))
 
     with pytest.raises(HTTPException) as exc_info:
         register_with_supabase_password(
@@ -137,7 +158,7 @@ def test_registration_explains_existing_unconfirmed_supabase_account(db_session,
     monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
     monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
     monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: ExistingAccountResponse())
-    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminResponse(None))
+    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminListResponse(None))
 
     with pytest.raises(HTTPException) as exc_info:
         register_with_supabase_password(

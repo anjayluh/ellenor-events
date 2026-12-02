@@ -89,6 +89,37 @@ def lookup_supabase_auth_user(user_id: str) -> dict | None:
     return data
 
 
+def lookup_supabase_auth_user_by_email(email: str) -> dict | None:
+    if not settings.supabase_service_role_key:
+        return None
+    normalized_email = normalize_email(email)
+    page = 1
+    per_page = 1000
+    while True:
+        try:
+            response = httpx.get(
+                supabase_auth_url("admin/users"),
+                headers=supabase_auth_headers(use_service_role=True),
+                params={"page": page, "per_page": per_page},
+                timeout=10,
+            )
+            response.raise_for_status()
+            data = response.json()
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="We could not verify the existing account state. Please try again later.") from exc
+        if not isinstance(data, dict):
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="We could not verify the existing account state. Please try again later.")
+        users = data.get("users")
+        if not isinstance(users, list):
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="We could not verify the existing account state. Please try again later.")
+        for user in users:
+            if isinstance(user, dict) and normalize_email(str(user.get("email") or "")) == normalized_email:
+                return user
+        if len(users) < per_page:
+            return None
+        page += 1
+
+
 def password_reset_redirect_url(request_origin: str | None = None) -> str:
     return settings.auth_redirect_url("/reset-password", request_origin=request_origin)
 
@@ -185,7 +216,7 @@ def register_with_supabase_password(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth response was incomplete")
     if not access_token:
         if auth_user.get("identities") == []:
-            existing_auth_user = lookup_supabase_auth_user(str(auth_user.get("id")))
+            existing_auth_user = lookup_supabase_auth_user_by_email(request_payload["email"])
             confirmed_at = (existing_auth_user or auth_user).get("email_confirmed_at") or (existing_auth_user or auth_user).get("confirmed_at")
             if confirmed_at:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email already has a confirmed Ellenor Events account. Please sign in instead.")
