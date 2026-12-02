@@ -46,6 +46,21 @@ def test_allowed_cors_origins_deduplicates_frontend_and_extra_origins():
     ]
 
 
+def test_vercel_runtime_uses_production_auth_fallback_when_frontend_default_is_local():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        environment="development",
+        frontend_url="http://localhost:3000",
+        production_frontend_url="https://ellenor-events.vercel.app",
+        vercel="1",
+    )
+
+    assert settings.is_deployed_production is True
+    assert settings.auth_redirect_url("/login") == "https://ellenor-events.vercel.app/login"
+
+
 def test_postgresql_url_is_normalized_for_psycopg_driver():
     from app.core.config import Settings
 
