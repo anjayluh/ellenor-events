@@ -215,9 +215,9 @@ def register_with_supabase_password(
     if not auth_user:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth response was incomplete")
     if not access_token:
-        if auth_user.get("identities") == []:
-            existing_auth_user = lookup_supabase_auth_user_by_email(request_payload["email"])
-            confirmed_at = (existing_auth_user or auth_user).get("email_confirmed_at") or (existing_auth_user or auth_user).get("confirmed_at")
+        existing_auth_user = lookup_supabase_auth_user_by_email(request_payload["email"])
+        if existing_auth_user:
+            confirmed_at = existing_auth_user.get("email_confirmed_at") or existing_auth_user.get("confirmed_at")
             if confirmed_at:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email already has a confirmed Ellenor Events account. Please sign in instead.")
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This email already has an Ellenor Events account, but it still needs email confirmation. Check that inbox for the confirmation link, then return to sign in.")

@@ -37,6 +37,17 @@ class ExistingAccountResponse:
         return None
 
 
+class ExistingAccountResponseWithoutIdentityMetadata:
+    def json(self):
+        return {
+            "id": "4244a39f-8b81-4499-ba1f-946e10511290",
+            "email": "person@example.com",
+        }
+
+    def raise_for_status(self):
+        return None
+
+
 class ExistingAccountAdminResponse:
     status_code = 200
 
@@ -158,6 +169,28 @@ def test_registration_explains_existing_unconfirmed_supabase_account(db_session,
     monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
     monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
     monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: ExistingAccountResponse())
+    monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminListResponse(None))
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 403
+    assert "still needs email confirmation" in exc_info.value.detail
+
+
+def test_registration_classifies_existing_account_without_identity_metadata(db_session, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
+    monkeypatch.setattr(
+        "app.services.auth_service.httpx.post",
+        lambda *args, **kwargs: ExistingAccountResponseWithoutIdentityMetadata(),
+    )
     monkeypatch.setattr("app.services.auth_service.httpx.get", lambda *args, **kwargs: ExistingAccountAdminListResponse(None))
 
     with pytest.raises(HTTPException) as exc_info:
