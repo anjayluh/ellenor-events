@@ -12,6 +12,17 @@ from app.services.auth_service import confirm_supabase_password_reset, delete_su
 router = APIRouter()
 
 
+def request_origin(request: Request) -> str | None:
+    origin = request.headers.get("origin") or request.headers.get("x-forwarded-origin")
+    if origin:
+        return origin
+    forwarded_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if not forwarded_host:
+        return None
+    forwarded_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return f"{forwarded_proto}://{forwarded_host}"
+
+
 def serialize_auth_token(token: str, user) -> AuthToken:
     return AuthToken(
         access_token=token,
@@ -22,7 +33,7 @@ def serialize_auth_token(token: str, user) -> AuthToken:
 @router.post("/register", response_model=AuthToken, responses={202: {"model": AuthMessage}})
 def register(request: Request, payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthToken:
     if settings.auth_provider == "supabase":
-        token, user = register_with_supabase_password(db, payload, request_origin=request.headers.get("origin"))
+        token, user = register_with_supabase_password(db, payload, request_origin=request_origin(request))
         db.commit()
         return serialize_auth_token(token, user)
 
@@ -55,7 +66,7 @@ def resend_confirmation(request: Request, payload: ConfirmationResendRequest, db
         resend_signup_confirmation(
             db,
             payload,
-            request_origin=request.headers.get("origin"),
+            request_origin=request_origin(request),
             request_ip=request.client.host if request.client else None,
         )
         db.commit()
@@ -68,7 +79,7 @@ def resend_confirmation(request: Request, payload: ConfirmationResendRequest, db
 @router.post("/password-reset/request", response_model=AuthMessage)
 def request_password_reset(request: Request, payload: PasswordResetRequest) -> AuthMessage:
     if settings.uses_remote_supabase_auth:
-        request_supabase_password_reset(payload, request_origin=request.headers.get("origin"))
+        request_supabase_password_reset(payload, request_origin=request_origin(request))
     return AuthMessage(
         status="ok",
         message="If an account exists for that email, the reset request was accepted. Check your inbox and spam folder. If nothing arrives within a few minutes, try again or contact Ellenor Events support.",

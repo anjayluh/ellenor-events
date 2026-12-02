@@ -1,9 +1,28 @@
 import httpx
 import pytest
 from fastapi import HTTPException
+from starlette.requests import Request
 
+from app.api.auth import request_origin
 from app.schemas.auth import PasswordResetRequest, RegisterRequest
 from app.services.auth_service import register_with_supabase_password, request_supabase_password_reset
+
+
+def test_request_origin_uses_forwarded_host_when_browser_origin_is_missing():
+    request = Request(
+        {
+            "type": "http",
+            "scheme": "https",
+            "path": "/auth/register",
+            "headers": [
+                (b"host", b"backend.vercel.app"),
+                (b"x-forwarded-host", b"ellenor-events.vercel.app"),
+                (b"x-forwarded-proto", b"https"),
+            ],
+        }
+    )
+
+    assert request_origin(request) == "https://ellenor-events.vercel.app"
 
 
 class ErrorResponse:
