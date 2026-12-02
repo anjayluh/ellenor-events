@@ -57,6 +57,12 @@ Resend requires a verified sender/domain before production delivery. Add the dom
 
 The repository does not contain an authenticated Resend account or live DNS values, so those values cannot be verified here and no provider credentials have been configured.
 
+## Supabase Auth password-reset troubleshooting
+
+Password-reset and signup-confirmation messages are sent by Supabase Auth, so the SMTP settings on the Supabase project's Authentication → Emails → SMTP Settings page must be valid. The backend's `EMAIL_PROVIDER`, Gmail, and Resend settings are used for Ellenor application notifications; they do not replace Supabase Auth's own SMTP configuration.
+
+If the reset endpoint reports that reset emails are temporarily unavailable, check the Supabase Auth logs for `Error sending recovery email`. For Gmail SMTP, generate a fresh Google app password for `ellenoreventsug@gmail.com`, enter it in the confirmed Ellenor Events Supabase project's SMTP Password field, save the settings, and retry once. A normal Gmail password will be rejected. The application cannot verify inbox delivery from the reset request response, so also check the recipient's spam folder and the sender account's delivery activity.
+
 Official references:
 
 - [Resend introduction](https://resend.com/docs/introduction)

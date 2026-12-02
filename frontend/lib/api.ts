@@ -33,6 +33,9 @@ function userFacingMessage(status: number, detail: unknown): string {
   if (normalized.includes("email confirmation could not be completed")) {
     return "We could not finish creating your account because the confirmation email service is temporarily unavailable. Please try again in a few minutes.";
   }
+  if (normalized.includes("password reset emails are temporarily unavailable")) {
+    return "Password reset emails are temporarily unavailable. Please try again in a few minutes. If the email still does not arrive, contact Ellenor Events support.";
+  }
   if (normalized.includes("not confirmed") || normalized.includes("email address is not confirmed") || normalized.includes("confirm the email")) {
     return "Your account is not confirmed yet. Check the email address you signed up with for the confirmation link, then return here to sign in.";
   }

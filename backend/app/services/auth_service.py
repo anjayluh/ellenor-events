@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 from hmac import new as hmac_new
+import logging
 from urllib.parse import quote
 from uuid import UUID
 
@@ -14,6 +15,8 @@ from app.models.vendor_portal import VendorProfile
 from app.models.user import User
 from app.schemas.auth import AccountType, AuthUser, ConfirmationResendRequest, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
 from app.services.audit_service import write_audit_log
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_email(email: str) -> str:
@@ -319,9 +322,23 @@ def request_supabase_password_reset(payload: PasswordResetRequest, request_origi
         )
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        provider_response = exc.response
+        try:
+            provider_payload = provider_response.json()
+        except ValueError:
+            provider_payload = {}
+        logger.warning(
+            "Supabase password reset request rejected: status=%s error_code=%s request_id=%s",
+            provider_response.status_code,
+            provider_payload.get("error_code") if isinstance(provider_payload, dict) else None,
+            getattr(provider_response, "headers", {}).get("x-sb-request-id"),
+        )
         if exc.response.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
             raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many reset emails. Please wait before trying again.") from exc
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Password reset email could not be sent.") from exc
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Password reset emails are temporarily unavailable. Please try again in a few minutes. If the email still does not arrive, contact Ellenor Events support.",
+        ) from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable") from exc
 

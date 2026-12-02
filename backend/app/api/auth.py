@@ -71,7 +71,7 @@ def request_password_reset(request: Request, payload: PasswordResetRequest) -> A
         request_supabase_password_reset(payload, request_origin=request.headers.get("origin"))
     return AuthMessage(
         status="ok",
-        message="If an account exists for that email, a password reset link has been sent.",
+        message="If an account exists for that email, the reset request was accepted. Check your inbox and spam folder. If nothing arrives within a few minutes, try again or contact Ellenor Events support.",
     )
 
 

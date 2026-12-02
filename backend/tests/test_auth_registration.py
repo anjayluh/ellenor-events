@@ -271,3 +271,20 @@ def test_password_reset_without_origin_uses_production_fallback(monkeypatch):
     request_supabase_password_reset(PasswordResetRequest(email="person@example.com"))
 
     assert "redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Freset-password" in captured_url
+
+
+def test_password_reset_provider_failure_has_actionable_message(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(
+        "app.services.auth_service.httpx.post",
+        lambda *args, **kwargs: ServiceUnavailableResponse({"error_code": "unexpected_failure"}),
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        request_supabase_password_reset(PasswordResetRequest(email="person@example.com"))
+
+    assert exc_info.value.status_code == 503
+    assert "Password reset emails are temporarily unavailable" in str(exc_info.value.detail)
