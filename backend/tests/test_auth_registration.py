@@ -25,6 +25,22 @@ def test_request_origin_uses_forwarded_host_when_browser_origin_is_missing():
     assert request_origin(request) == "https://ellenor-events.vercel.app"
 
 
+def test_request_origin_uses_vercel_deployment_signal_when_proxy_host_is_internal():
+    request = Request(
+        {
+            "type": "http",
+            "scheme": "http",
+            "path": "/auth/register",
+            "headers": [
+                (b"host", b"127.0.0.1:3000"),
+                (b"x-vercel-id", b"iad1::deployment-id"),
+            ],
+        }
+    )
+
+    assert request_origin(request) == "https://ellenor-events.vercel.app"
+
+
 class ErrorResponse:
     status_code = 400
 

@@ -17,9 +17,14 @@ def request_origin(request: Request) -> str | None:
     if origin:
         return origin
     forwarded_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    vercel_host = request.headers.get("x-vercel-deployment-url") or request.headers.get("x-vercel-url")
+    if request.headers.get("x-vercel-id") or vercel_host:
+        return settings.production_frontend_url
     if not forwarded_host:
         return None
     forwarded_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    if forwarded_host.endswith(".vercel.app"):
+        return settings.production_frontend_url
     return f"{forwarded_proto}://{forwarded_host}"
 
 

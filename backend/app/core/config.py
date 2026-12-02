@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     production_frontend_url: str = "https://ellenor-events.vercel.app"
     vercel_env: str | None = None
     vercel: str | None = None
+    vercel_url: str | None = None
     auth_confirmation_redirect_url: str | None = None
     auth_allowed_redirect_origins: str | None = None
     cors_origins: str | None = None
@@ -261,7 +262,7 @@ class Settings(BaseSettings):
 
     @property
     def is_vercel_runtime(self) -> bool:
-        return self.vercel == "1" or bool(self.vercel_env)
+        return self.vercel == "1" or bool(self.vercel_env) or bool(self.vercel_url)
 
     @property
     def is_deployed_production(self) -> bool:
