@@ -111,6 +111,18 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
     setTouched({});
   }
 
+  async function resendConfirmation(emailToConfirm: string) {
+    setIsSubmitting(true);
+    try {
+      const result = await apiPost<AuthMessage, { email: string }>("/auth/confirmation/resend", { email: emailToConfirm });
+      setMessage(result.message);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "We could not request another confirmation email yet.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   const formGuidance = mode === "register"
     ? "Enter your name, email, and a password with at least 8 characters to continue."
     : mode === "reset"
@@ -186,30 +198,21 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
             <>
               <p className="eyebrow">One last step</p>
               <h2>Check your email to confirm your account.</h2>
-              <p>We sent a confirmation link to <strong>{confirmation.email}</strong>.</p>
+              <p>We requested a confirmation email for <strong>{confirmation.email}</strong>. It may take a few minutes to arrive.</p>
               <ol>
                 <li>Open the email you used to sign up.</li>
                 <li>Select the confirmation link inside it.</li>
                 <li>Return here and sign in with your email and password.</li>
               </ol>
-              <p className="helperText">If you do not see it soon, check your spam or junk folder.</p>
+              <p className="helperText">If it does not arrive, check your spam or junk folder, then request another confirmation email below.</p>
+              <button className="secondaryButton light" type="button" disabled={isSubmitting} onClick={() => void resendConfirmation(confirmation.email)}>Request confirmation email again</button>
             </>
           ) : confirmation.kind === "unconfirmed" ? (
             <>
               <p className="eyebrow">Email confirmation needed</p>
               <h2>Check your inbox before signing in.</h2>
               <p>Open the confirmation email sent to <strong>{confirmation.email}</strong>, select the link, then return here to sign in.</p>
-              <button className="secondaryButton light" type="button" disabled={isSubmitting} onClick={async () => {
-                setIsSubmitting(true);
-                try {
-                  const result = await apiPost<AuthMessage, { email: string }>("/auth/confirmation/resend", { email: confirmation.email });
-                  setMessage(result.message);
-                } catch (error) {
-                  setMessage(error instanceof Error ? error.message : "We could not send another confirmation email yet.");
-                } finally {
-                  setIsSubmitting(false);
-                }
-              }}>Send confirmation email again</button>
+              <button className="secondaryButton light" type="button" disabled={isSubmitting} onClick={() => void resendConfirmation(confirmation.email)}>Send confirmation email again</button>
             </>
           ) : (
             <>
