@@ -34,6 +34,7 @@ Signup confirmation and password-reset links use the browser's exact allowed ori
 
 ```text
 FRONTEND_URL=https://ellenor-events.vercel.app
+PRODUCTION_FRONTEND_URL=https://ellenor-events.vercel.app
 AUTH_ALLOWED_REDIRECT_ORIGINS=https://ellenor-events.vercel.app,http://localhost:3000
 ```
 

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     development_otp_code: str = "000000"
     allow_dev_auth_headers: bool = False
     frontend_url: str = "http://localhost:3000"
+    production_frontend_url: str = "https://ellenor-events.vercel.app"
     auth_confirmation_redirect_url: str | None = None
     auth_allowed_redirect_origins: str | None = None
     cors_origins: str | None = None
@@ -85,7 +86,7 @@ class Settings(BaseSettings):
 
     @property
     def allowed_auth_redirect_origins(self) -> list[str]:
-        candidates = [self.frontend_url, self.auth_confirmation_redirect_url]
+        candidates = [self.frontend_url, self.production_frontend_url, self.auth_confirmation_redirect_url]
         if self.auth_allowed_redirect_origins:
             candidates.extend(self.auth_allowed_redirect_origins.split(","))
         origins = [self.normalize_origin(candidate) for candidate in candidates]
@@ -186,7 +187,11 @@ class Settings(BaseSettings):
             errors.append("Supabase anon key is missing")
         if self.is_production and self.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
             errors.append("frontend URL points to localhost")
-        if self.is_production and any(origin.startswith(("http://localhost", "http://127.0.0.1")) for origin in self.allowed_auth_redirect_origins):
+        if self.is_production and any(
+            origin.startswith(("http://localhost", "http://127.0.0.1"))
+            for origin in (self.frontend_url, self.auth_confirmation_redirect_url)
+            if origin
+        ):
             errors.append("auth redirect origins include localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock payment provider is not allowed in production")
@@ -223,7 +228,11 @@ class Settings(BaseSettings):
             errors.append("supabase_anon_key_missing")
         if self.is_production and self.frontend_url.startswith(("http://localhost", "http://127.0.0.1")):
             errors.append("frontend_url_points_to_localhost")
-        if self.is_production and any(origin.startswith(("http://localhost", "http://127.0.0.1")) for origin in self.allowed_auth_redirect_origins):
+        if self.is_production and any(
+            origin.startswith(("http://localhost", "http://127.0.0.1"))
+            for origin in (self.frontend_url, self.auth_confirmation_redirect_url)
+            if origin
+        ):
             errors.append("auth_redirect_origins_include_localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock_payment_provider_in_production")

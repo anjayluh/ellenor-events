@@ -185,3 +185,32 @@ def test_auth_redirect_origin_must_be_allowlisted():
 
     assert settings.auth_redirect_url("/login", "http://localhost:3000") == "http://localhost:3000/login"
     assert settings.auth_redirect_url("/login", "https://untrusted.example") == "https://ellenor-events.vercel.app/login"
+
+
+def test_canonical_production_origin_is_safe_when_only_local_origin_is_configured():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        frontend_url="http://localhost:3000",
+        auth_allowed_redirect_origins="http://localhost:3000",
+    )
+
+    assert settings.auth_redirect_url("/login", "https://ellenor-events.vercel.app") == "https://ellenor-events.vercel.app/login"
+
+
+def test_production_allows_local_origin_for_local_frontend_but_requires_remote_fallbacks():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url="postgresql://postgres:postgres@db.example.supabase.co:5432/postgres",
+        auth_provider="supabase",
+        supabase_url="https://example.supabase.co",
+        supabase_anon_key="anon-key",
+        frontend_url="https://ellenor-events.vercel.app",
+        auth_allowed_redirect_origins="https://ellenor-events.vercel.app,http://localhost:3000",
+    )
+
+    assert "auth_redirect_origins_include_localhost" not in settings.deployment_config_errors
