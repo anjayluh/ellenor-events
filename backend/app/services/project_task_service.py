@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
@@ -14,6 +15,7 @@ from app.schemas.task import TaskAssigneeRead, TaskCreate, TaskRead, TaskSummary
 
 ASSIGNED_STATUS_ONLY_FIELDS = {"status"}
 CLOSED_TASK_STATUSES = {"DONE", "CANCELLED"}
+EVENT_TIMEZONE = ZoneInfo("Africa/Kampala")
 
 
 def clean_optional(value: str | None) -> str | None:
@@ -23,8 +25,8 @@ def clean_optional(value: str | None) -> str | None:
     return cleaned or None
 
 
-def today_utc() -> date:
-    return datetime.now(timezone.utc).date()
+def today_event_date() -> date:
+    return datetime.now(EVENT_TIMEZONE).date()
 
 
 def now_utc() -> datetime:
@@ -36,18 +38,18 @@ def is_closed(task_status: str) -> bool:
 
 
 def is_due_today(due_date: date | None, task_status: str) -> bool:
-    return bool(due_date and due_date == today_utc() and not is_closed(task_status))
+    return bool(due_date and due_date == today_event_date() and not is_closed(task_status))
 
 
 def is_due_soon(due_date: date | None, task_status: str) -> bool:
     if not due_date or is_closed(task_status):
         return False
-    current = today_utc()
+    current = today_event_date()
     return current <= due_date <= current + timedelta(days=7)
 
 
 def is_overdue(due_date: date | None, task_status: str) -> bool:
-    return bool(due_date and due_date < today_utc() and not is_closed(task_status))
+    return bool(due_date and due_date < today_event_date() and not is_closed(task_status))
 
 
 def can_manage_tasks(membership: ProjectMember) -> bool:
@@ -153,7 +155,7 @@ def list_project_tasks(
         query = query.filter(Task.assigned_to == assignee)
     if my_tasks:
         query = query.filter(Task.assigned_to == current_user_id)
-    current = today_utc()
+    current = today_event_date()
     if overdue is True:
         query = query.filter(Task.due_date.isnot(None), Task.due_date < current, Task.status.notin_(CLOSED_TASK_STATUSES))
     if due_today is True:

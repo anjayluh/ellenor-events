@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timezone
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
@@ -12,6 +13,7 @@ from app.models.user import User
 from app.schemas.timeline import TimelineConflictRead, TimelineItemCreate, TimelineItemRead, TimelineItemUpdate, TimelineSummary, TimelineSummaryItem
 
 MUTABLE_STATUS_VALUES = {"UPCOMING", "COMPLETED", "CANCELLED", "IN_PROGRESS"}
+EVENT_TIMEZONE = ZoneInfo("Africa/Kampala")
 
 
 def clean_optional(value: str | None) -> str | None:
@@ -138,8 +140,8 @@ def serialize_timeline_item(item: ProjectTimelineItem, users: dict[UUID, User] |
 
 
 def day_bounds(target_date: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(target_date, time.min, tzinfo=timezone.utc)
-    end = datetime.combine(target_date, time.max, tzinfo=timezone.utc)
+    start = datetime.combine(target_date, time.min, tzinfo=EVENT_TIMEZONE).astimezone(timezone.utc)
+    end = datetime.combine(target_date, time.max, tzinfo=EVENT_TIMEZONE).astimezone(timezone.utc)
     return start, end
 
 
@@ -176,7 +178,7 @@ def list_project_timeline_items(
     items = query.order_by(ProjectTimelineItem.start_at.asc(), ProjectTimelineItem.sort_order.asc(), ProjectTimelineItem.title.asc()).all()
     current = now_utc()
     if today:
-        target_date = current.date()
+        target_date = datetime.now(EVENT_TIMEZONE).date()
     if target_date:
         items = [item for item in items if overlaps_date(item, target_date)]
     if status_filter:
@@ -272,7 +274,7 @@ def timeline_summary(db: Session, project_id: UUID) -> TimelineSummary:
         upcoming=sum(1 for status_value in statuses if status_value == "UPCOMING"),
         completed=sum(1 for status_value in statuses if status_value == "COMPLETED"),
         cancelled=sum(1 for status_value in statuses if status_value == "CANCELLED"),
-        today=sum(1 for item in items if overlaps_date(item, current.date())),
+        today=sum(1 for item in items if overlaps_date(item, datetime.now(EVENT_TIMEZONE).date())),
         in_progress=sum(1 for status_value in statuses if status_value == "IN_PROGRESS"),
         conflicts=len(conflict_ids),
         current_item=timeline_summary_item(current_items[0], users) if current_items else None,
