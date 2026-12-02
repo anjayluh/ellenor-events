@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     allow_dev_auth_headers: bool = False
     frontend_url: str = "http://localhost:3000"
     production_frontend_url: str = "https://ellenor-events.vercel.app"
+    vercel_env: str | None = None
     auth_confirmation_redirect_url: str | None = None
     auth_allowed_redirect_origins: str | None = None
     cors_origins: str | None = None
@@ -99,6 +100,8 @@ class Settings(BaseSettings):
         fallback = fallback_url or f"{self.frontend_url.rstrip('/')}{route}"
         fallback_parts = urlsplit(fallback)
         fallback_origin = self.normalize_origin(f"{fallback_parts.scheme}://{fallback_parts.netloc}")
+        if self.is_deployed_production and fallback_origin and fallback_origin.startswith(("http://localhost", "http://127.0.0.1")):
+            return f"{self.production_frontend_url.rstrip('/')}{route}"
         if not fallback_origin or fallback_origin not in self.allowed_auth_redirect_origins:
             raise RuntimeError("Auth redirect URL is not configured with an allowed frontend origin")
         return fallback
@@ -254,6 +257,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
+
+    @property
+    def is_deployed_production(self) -> bool:
+        return self.is_production or (self.vercel_env or "").lower() == "production"
 
     @property
     def checkout_redirect_url(self) -> str:

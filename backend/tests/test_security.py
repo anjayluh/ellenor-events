@@ -214,3 +214,20 @@ def test_production_allows_local_origin_for_local_frontend_but_requires_remote_f
     )
 
     assert "auth_redirect_origins_include_localhost" not in settings.deployment_config_errors
+
+
+def test_vercel_production_never_falls_back_to_localhost_for_auth_links():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        vercel_env="production",
+        frontend_url="http://localhost:3000",
+        auth_confirmation_redirect_url="http://localhost:3000/login",
+        auth_allowed_redirect_origins="http://localhost:3000",
+    )
+
+    assert settings.auth_redirect_url(
+        "/login",
+        fallback_url="http://localhost:3000/login",
+    ) == "https://ellenor-events.vercel.app/login"
