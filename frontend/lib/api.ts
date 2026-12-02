@@ -14,6 +14,11 @@ function apiUrl(path: string) {
   return `${baseUrl}${path}`;
 }
 
+function browserOriginHeader(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  return { "X-Ellenor-Frontend-Origin": window.location.origin };
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public sessionExpired = false) {
     super(message);
@@ -83,7 +88,10 @@ async function parseResponse<T>(response: Response, hadAuth: boolean): Promise<T
 export async function apiGet<T>(path: string, token?: string): Promise<T> {
   const accessToken = resolveAccessToken(path, token);
   const response = await fetch(apiUrl(path), {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+    headers: {
+      ...browserOriginHeader(),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+    },
     cache: "no-store"
   });
   return parseResponse<T>(response, Boolean(accessToken));
@@ -95,6 +103,7 @@ export async function apiPost<TResponse, TPayload>(path: string, payload: TPaylo
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...browserOriginHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
     },
     body: JSON.stringify(payload)
@@ -108,6 +117,7 @@ export async function apiPut<TResponse, TPayload>(path: string, payload: TPayloa
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
+      ...browserOriginHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
     },
     body: JSON.stringify(payload)
@@ -121,6 +131,7 @@ export async function apiPatch<TResponse, TPayload>(path: string, payload: TPayl
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
+      ...browserOriginHeader(),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
     },
     body: JSON.stringify(payload)

@@ -41,6 +41,25 @@ def test_request_origin_uses_vercel_deployment_signal_when_proxy_host_is_interna
     assert request_origin(request) == "https://ellenor-events.vercel.app"
 
 
+def test_request_origin_uses_explicit_browser_origin_header():
+    request = Request(
+        {
+            "type": "http",
+            "headers": [
+                (b"host", b"backend.internal"),
+                (b"x-ellenor-frontend-origin", b"http://localhost:3000"),
+            ],
+            "method": "POST",
+            "path": "/auth/register",
+            "scheme": "http",
+            "server": ("backend.internal", 80),
+            "client": ("127.0.0.1", 1234),
+        }
+    )
+
+    assert request_origin(request) == "http://localhost:3000"
+
+
 class ErrorResponse:
     status_code = 400
 

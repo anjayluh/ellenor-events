@@ -13,7 +13,11 @@ router = APIRouter()
 
 
 def request_origin(request: Request) -> str | None:
-    origin = request.headers.get("origin") or request.headers.get("x-forwarded-origin")
+    origin = (
+        request.headers.get("x-ellenor-frontend-origin")
+        or request.headers.get("origin")
+        or request.headers.get("x-forwarded-origin")
+    )
     if origin:
         return origin
     forwarded_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
