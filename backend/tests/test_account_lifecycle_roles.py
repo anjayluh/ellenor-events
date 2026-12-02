@@ -248,3 +248,21 @@ def test_confirmation_resend_explains_when_account_is_already_confirmed(db_sessi
 
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail == "This Ellenor Events account is already confirmed. Please sign in instead."
+
+
+def test_confirmation_resend_checks_supabase_when_local_profile_is_missing(db_session, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "service-role-key")
+    monkeypatch.setattr(
+        "app.services.auth_service.lookup_supabase_auth_user_by_email",
+        lambda email: {"email": email, "email_confirmed_at": "2026-12-02T10:35:16Z"},
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        resend_signup_confirmation(db_session, ConfirmationResendRequest(email="confirmed@example.com"))
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == "This Ellenor Events account is already confirmed. Please sign in instead."
