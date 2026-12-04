@@ -80,11 +80,13 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "We could not complete that step. Please check your details and try again.";
       const normalizedErrorMessage = errorMessage.toLowerCase();
-      if (mode === "register" && (normalizedErrorMessage.includes("already exists") || normalizedErrorMessage.includes("already confirmed") || normalizedErrorMessage.includes("confirmed ellenor events account"))) {
+      if (mode === "register" && (normalizedErrorMessage.includes("already confirmed") || normalizedErrorMessage.includes("confirmed ellenor events account"))) {
         setConfirmation({ email, kind: "existing" });
         setMode("login");
         setPassword("");
         setMessage("This email already has an account with Ellenor Events.");
+      } else if (mode === "register" && normalizedErrorMessage.includes("already exists")) {
+        setMessage("An account already exists with this email. Choose Sign in or Reset password instead.");
       } else if (errorMessage.toLowerCase().includes("not confirmed") || errorMessage.toLowerCase().includes("confirmation")) {
         setConfirmation({ email, kind: "unconfirmed" });
         setMessage("Your email address needs confirmation before you can sign in.");

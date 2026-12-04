@@ -152,6 +152,78 @@ class ExistingAccountAdminListResponse:
         }
 
 
+def test_registration_detects_confirmed_obfuscated_account_without_service_role(db_session, monkeypatch):
+    from app.core.config import settings
+
+    responses = iter(
+        [
+            ExistingAccountResponse(),
+            httpx.Response(200, json={"access_token": "supabase-token", "user": {"id": "4244a39f-8b81-4499-ba1f-946e10511290"}}),
+        ]
+    )
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", None)
+    monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: next(responses))
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 409
+    assert "confirmed Ellenor Events account" in exc_info.value.detail
+
+
+def test_registration_detects_unconfirmed_obfuscated_account_without_service_role(db_session, monkeypatch):
+    from app.core.config import settings
+
+    responses = iter(
+        [
+            ExistingAccountResponse(),
+            httpx.Response(400, json={"msg": "Email not confirmed"}),
+        ]
+    )
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", None)
+    monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: next(responses))
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 403
+    assert "still needs email confirmation" in exc_info.value.detail
+
+
+def test_registration_does_not_claim_confirmation_for_unknown_existing_account(db_session, monkeypatch):
+    from app.core.config import settings
+
+    responses = iter(
+        [
+            ExistingAccountResponse(),
+            httpx.Response(400, json={"msg": "Invalid login credentials"}),
+        ]
+    )
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(settings, "supabase_service_role_key", None)
+    monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: next(responses))
+
+    with pytest.raises(HTTPException) as exc_info:
+        register_with_supabase_password(
+            db_session,
+            RegisterRequest(email="person@example.com", password="password123", name="Person"),
+        )
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail == "An account already exists for this email. Please sign in instead."
+
+
 @pytest.mark.parametrize(
     ("payload", "expected_status", "expected_detail"),
     [
@@ -276,11 +348,10 @@ def test_registration_classifies_existing_account_without_identity_metadata(db_s
 def test_registration_uses_configured_frontend_confirmation_url(db_session, monkeypatch):
     from app.core.config import settings
 
-    captured_url = ""
+    captured_urls: list[str] = []
 
     def post(*args, **kwargs):
-        nonlocal captured_url
-        captured_url = args[0]
+        captured_urls.append(args[0])
         return RejectedResponse({"msg": "User already registered"})
 
     monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
@@ -295,17 +366,16 @@ def test_registration_uses_configured_frontend_confirmation_url(db_session, monk
             RegisterRequest(email="person@example.com", password="password123", name="Person"),
         )
 
-    assert captured_url == "https://example.supabase.co/auth/v1/signup?redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Flogin"
+    assert captured_urls[0] == "https://example.supabase.co/auth/v1/signup?redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Flogin"
 
 
 def test_registration_uses_allowed_request_origin_for_local_development(db_session, monkeypatch):
     from app.core.config import settings
 
-    captured_url = ""
+    captured_urls: list[str] = []
 
     def post(*args, **kwargs):
-        nonlocal captured_url
-        captured_url = args[0]
+        captured_urls.append(args[0])
         return RejectedResponse({"msg": "User already registered"})
 
     monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
@@ -322,17 +392,16 @@ def test_registration_uses_allowed_request_origin_for_local_development(db_sessi
             request_origin="http://localhost:3000",
         )
 
-    assert "redirect_to=http%3A%2F%2Flocalhost%3A3000%2Flogin" in captured_url
+    assert "redirect_to=http%3A%2F%2Flocalhost%3A3000%2Flogin" in captured_urls[0]
 
 
 def test_unapproved_registration_origin_uses_safe_fallback(db_session, monkeypatch):
     from app.core.config import settings
 
-    captured_url = ""
+    captured_urls: list[str] = []
 
     def post(*args, **kwargs):
-        nonlocal captured_url
-        captured_url = args[0]
+        captured_urls.append(args[0])
         return RejectedResponse({"msg": "User already registered"})
 
     monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
@@ -349,7 +418,7 @@ def test_unapproved_registration_origin_uses_safe_fallback(db_session, monkeypat
             request_origin="https://untrusted.example",
         )
 
-    assert "redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Flogin" in captured_url
+    assert "redirect_to=https%3A%2F%2Fellenor-events.vercel.app%2Flogin" in captured_urls[0]
 
 
 def test_password_reset_uses_allowed_request_origin(monkeypatch):

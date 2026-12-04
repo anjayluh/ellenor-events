@@ -136,6 +136,39 @@ def lookup_auth_user_from_database(db: Session, email: str) -> dict | None:
     return dict(row) if row else None
 
 
+def _supabase_password_confirmation_state(email: str, password: str) -> str:
+    try:
+        response = httpx.post(
+            supabase_auth_url("token?grant_type=password"),
+            headers=supabase_auth_headers(),
+            json={"email": email, "password": password},
+            timeout=10,
+        )
+    except httpx.HTTPError:
+        return "unknown"
+
+    if response.status_code == status.HTTP_200_OK:
+        return "confirmed"
+
+    try:
+        detail = response.json()
+    except ValueError:
+        detail = {}
+    message = str(detail.get("msg") or detail.get("message") or detail.get("error_description") or "").lower()
+    if "not confirmed" in message or "email not confirmed" in message:
+        return "unconfirmed"
+    return "unknown"
+
+
+def _raise_existing_account_state(email: str, password: str) -> None:
+    state = _supabase_password_confirmation_state(email, password)
+    if state == "confirmed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email already has a confirmed Ellenor Events account. Please sign in instead.")
+    if state == "unconfirmed":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This email already has an Ellenor Events account, but it still needs email confirmation. Check that inbox for the confirmation link, then return to sign in.")
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account already exists for this email. Please sign in instead.")
+
+
 def password_reset_redirect_url(request_origin: str | None = None) -> str:
     return settings.auth_redirect_url("/reset-password", request_origin=request_origin)
 
@@ -213,7 +246,10 @@ def register_with_supabase_password(
         error_message = str(error_detail.get("msg") or error_detail.get("message") or error_detail.get("error_description") or "")
         normalized_message = error_message.lower()
         if "already registered" in normalized_message or "already exists" in normalized_message:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account already exists for this email. Please sign in instead.") from exc
+            try:
+                _raise_existing_account_state(request_payload["email"], request_payload["password"])
+            except HTTPException as state_error:
+                raise state_error from exc
         if "not confirmed" in normalized_message:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account is not confirmed. Check the email address used to sign up for the confirmation link, then return here to sign in.") from exc
         if exc.response.status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
@@ -237,6 +273,9 @@ def register_with_supabase_password(
             if confirmed_at:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email already has a confirmed Ellenor Events account. Please sign in instead.")
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This email already has an Ellenor Events account, but it still needs email confirmation. Check that inbox for the confirmation link, then return to sign in.")
+        identities = auth_user.get("identities")
+        if isinstance(identities, list) and not identities:
+            _raise_existing_account_state(request_payload["email"], request_payload["password"])
         raise HTTPException(status_code=status.HTTP_202_ACCEPTED, detail="Account created. Confirm the email address before signing in.")
 
     user = upsert_public_user_from_supabase_auth(db, auth_user, name=payload.name)
