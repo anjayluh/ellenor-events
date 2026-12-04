@@ -63,7 +63,7 @@ export function ResetPasswordForm() {
         </label>
         <button className="primaryButton" disabled={!canSubmit || isSubmitting} type="submit">{isSubmitting ? "Updating..." : "Update password"}</button>
       </form>
-      <p>{message}</p>
+      <p className="authMessage" aria-live="polite">{message}</p>
       <div className="buttonRow compactButtons">
         <Link className="ghostButton" href="/login">Back to sign in</Link>
       </div>
