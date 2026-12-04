@@ -29,7 +29,7 @@ function userFacingMessage(status: number, detail: unknown): string {
   const raw = typeof detail === "string" ? detail : typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string" ? detail.message : "";
   const normalized = raw.toLowerCase();
   if (normalized.includes("invalid email or password") || normalized.includes("invalid credentials")) return "The email or password does not match. Please try again.";
-  if (normalized.includes("already confirmed") || normalized.includes("already verified")) return "Your email is already confirmed. Please sign in instead.";
+  if (normalized.includes("already confirmed") || normalized.includes("already verified") || normalized.includes("confirmed ellenor events account") || normalized.includes("confirmed account")) return "Your email is already confirmed. Please sign in instead.";
   if (status === 409 || normalized.includes("already registered") || normalized.includes("already exists")) {
     return "An account already exists with this email. Choose Sign in instead. If you have not confirmed it yet, check your email for the confirmation link first.";
   }
