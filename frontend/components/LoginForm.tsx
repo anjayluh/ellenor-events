@@ -84,7 +84,7 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
         setConfirmation({ email, kind: "existing" });
         setMode("login");
         setPassword("");
-        setMessage("This email already has an account with Ellenor Events.");
+        setMessage("Your email is already confirmed. Please sign in instead.");
       } else if (mode === "register" && normalizedErrorMessage.includes("already exists")) {
         setMessage("An account already exists with this email. Choose Sign in or Reset password instead.");
       } else if (errorMessage.toLowerCase().includes("not confirmed") || errorMessage.toLowerCase().includes("confirmation")) {
@@ -228,7 +228,7 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
           ) : (
             <>
               <p className="eyebrow">You are ready to sign in</p>
-              <h2>This email already has a confirmed account.</h2>
+              <h2>This email already has an account and is confirmed.</h2>
               <p>Your Ellenor Events account is ready. Choose <strong>Sign in</strong> below to continue to your workspace.</p>
               <p>If you do not remember your password, choose <strong>Reset password</strong> and we will send a secure reset link.</p>
               <button className="secondaryButton light" type="button" onClick={() => selectMode("login")}>Go to sign in</button>
