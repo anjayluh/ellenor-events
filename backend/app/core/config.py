@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     morzepay_base_url: str = "https://morzepay.com/v1"
     billing_checkout_redirect_url: str | None = None
     billing_grace_period_days: int = 7
+    cron_secret: str | None = None
     document_storage_bucket: str = "event-documents"
     document_max_file_size_bytes: int = 10485760
     document_signed_url_expire_seconds: int = 300

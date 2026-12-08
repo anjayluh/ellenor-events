@@ -1,11 +1,14 @@
+import hmac
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentUser, get_current_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.billing import CustomerSubscription, PaymentTransaction
+from app.models.subscription_reminder import SubscriptionReminder
 from app.models.catalog import PackagePlan
 from app.models.customer_account import AccountEntitlement
 from app.schemas.billing import (
@@ -17,6 +20,7 @@ from app.schemas.billing import (
     MarketingAccessTokenRedeem,
     PaymentTransactionRead,
     RenewalCreate,
+    SubscriptionReminderRead,
     SubscriptionCancelRequest,
 )
 from app.services.billing_service import (
@@ -31,7 +35,7 @@ from app.services.billing_service import (
 )
 from app.services.customer_account_service import list_user_account_memberships
 from app.services.payment_provider import get_payment_provider
-from app.services.subscription_service import subscription_lifecycle_status
+from app.services.subscription_service import create_due_subscription_reminders, expire_due_subscriptions, subscription_lifecycle_status
 
 router = APIRouter()
 
@@ -136,9 +140,18 @@ def get_billing_overview(current_user: CurrentUser = Depends(get_current_user), 
     account_ids = [account.id for account, _membership in list_user_account_memberships(db, current_user.id)]
     subscriptions = list_account_subscriptions(db, account_ids)
     payments = list_account_payments(db, account_ids)
+    reminders = [
+        SubscriptionReminderRead.model_validate(reminder)
+        for reminder in db.query(SubscriptionReminder)
+        .filter(SubscriptionReminder.customer_account_id.in_(account_ids))
+        .order_by(SubscriptionReminder.created_at.desc())
+        .limit(20)
+        .all()
+    ]
     return BillingOverview(
         subscriptions=[serialize_subscription(subscription, db) for subscription in subscriptions],
         payments=[serialize_payment(payment) for payment in payments],
+        reminders=reminders,
     )
 
 
@@ -162,6 +175,20 @@ def redeem_access_token(payload: MarketingAccessTokenRedeem, current_user: Curre
     db.commit()
     db.refresh(subscription)
     return serialize_subscription(subscription, db)
+
+
+@router.post("/maintenance/expire")
+def run_subscription_maintenance(request: Request, db: Session = Depends(get_db)):
+    expected = settings.cron_secret
+    authorization = request.headers.get("authorization", "")
+    if not expected:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Subscription maintenance is not configured")
+    if not hmac.compare_digest(authorization, f"Bearer {expected}"):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Subscription maintenance authorization failed")
+    expired_ids = expire_due_subscriptions(db)
+    reminders = create_due_subscription_reminders(db)
+    db.commit()
+    return {"status": "processed", "expired_subscription_ids": [str(item) for item in expired_ids], "reminders_created": len(reminders)}
 
 
 @router.post("/webhooks/flutterwave", response_model=FlutterwaveWebhookRead)

@@ -183,6 +183,20 @@ create table payment_events (
   unique(provider, provider_event_id)
 );
 
+create table subscription_reminders (
+  id uuid primary key default gen_random_uuid(),
+  subscription_id uuid not null references customer_subscriptions(id) on delete cascade,
+  customer_account_id uuid not null references customer_accounts(id) on delete cascade,
+  reminder_code text not null check (reminder_code in ('SEVEN_DAYS','THREE_DAYS','ONE_DAY','EXPIRY_DAY','AFTER_EXPIRY')),
+  period_end timestamptz not null,
+  created_at timestamptz not null default now(),
+  acknowledged_at timestamptz,
+  unique(subscription_id, reminder_code, period_end)
+);
+
+create index idx_subscription_reminders_account_created
+  on subscription_reminders(customer_account_id, created_at desc);
+
 create table marketing_access_tokens (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -1477,6 +1491,7 @@ alter table public.billing_customers enable row level security;
 alter table public.customer_subscriptions enable row level security;
 alter table public.payment_transactions enable row level security;
 alter table public.payment_events enable row level security;
+alter table public.subscription_reminders enable row level security;
 alter table public.marketing_access_tokens enable row level security;
 alter table public.marketing_access_token_redemptions enable row level security;
 drop policy if exists billing_customers_select_members_admins on public.billing_customers;
@@ -1491,6 +1506,12 @@ create policy payment_transactions_select_members_admins on public.payment_trans
 drop policy if exists payment_events_admin_select on public.payment_events;
 create policy payment_events_admin_select on public.payment_events
   for select using (public.is_platform_admin('admin.billing.view'));
+drop policy if exists subscription_reminders_select_members on public.subscription_reminders;
+create policy subscription_reminders_select_members on public.subscription_reminders
+  for select using (
+    public.is_customer_account_member(customer_account_id)
+    or public.is_platform_admin('admin.billing.view')
+  );
 drop policy if exists marketing_access_tokens_admin_select on public.marketing_access_tokens;
 create policy marketing_access_tokens_admin_select on public.marketing_access_tokens
   for select using (public.is_platform_admin('admin.billing.view'));

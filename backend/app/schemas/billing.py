@@ -161,6 +161,19 @@ class MarketingAccessTokenRedeem(BaseModel):
         return value.strip().upper()
 
 
+class SubscriptionReminderRead(BaseModel):
+    id: UUID
+    subscription_id: UUID
+    customer_account_id: UUID
+    reminder_code: str
+    period_end: datetime
+    created_at: datetime
+    acknowledged_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class BillingOverview(BaseModel):
     subscriptions: list[CustomerSubscriptionRead] = Field(default_factory=list)
     payments: list[PaymentTransactionRead] = Field(default_factory=list)
+    reminders: list[SubscriptionReminderRead] = Field(default_factory=list)

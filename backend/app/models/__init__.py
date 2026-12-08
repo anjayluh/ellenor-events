@@ -17,6 +17,7 @@ from app.models.project_link import ProjectLink
 from app.models.project_member import ProjectMember
 from app.models.project_settings import ProjectSettings
 from app.models.staff_member import StaffMember
+from app.models.subscription_reminder import SubscriptionReminder
 from app.models.task import Task
 from app.models.timeline import ProjectTimelineItem
 from app.models.testimonial import Testimonial
@@ -69,6 +70,7 @@ __all__ = [
     "ProjectSettings",
     "ProjectTimelineItem",
     "StaffMember",
+    "SubscriptionReminder",
     "Task",
     "Testimonial",
     "User",

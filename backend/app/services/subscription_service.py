@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.billing import CustomerSubscription
 from app.models.project import Project
 from app.models.project_member import ProjectMember
+from app.models.subscription_reminder import SubscriptionReminder
 from app.core.config import settings
 
 
@@ -99,3 +100,43 @@ def expire_due_subscriptions(db: Session, *, now: datetime | None = None) -> lis
         expired_ids.append(subscription.id)
     db.flush()
     return expired_ids
+
+
+def create_due_subscription_reminders(db: Session, *, now: datetime | None = None) -> list[SubscriptionReminder]:
+    current = now or now_utc()
+    reminders: list[SubscriptionReminder] = []
+    subscriptions = db.query(CustomerSubscription).filter(CustomerSubscription.current_period_end.isnot(None)).all()
+    for subscription in subscriptions:
+        period_end = comparable_time(subscription.current_period_end)
+        days_until_expiry = (period_end - current).total_seconds() / 86400
+        codes: list[str] = []
+        if 0 < days_until_expiry <= 7:
+            codes.append("SEVEN_DAYS")
+        if 0 < days_until_expiry <= 3:
+            codes.append("THREE_DAYS")
+        if 0 < days_until_expiry <= 1:
+            codes.append("ONE_DAY")
+        if days_until_expiry <= 0:
+            codes.extend(["EXPIRY_DAY", "AFTER_EXPIRY"])
+        for code in codes:
+            existing = (
+                db.query(SubscriptionReminder)
+                .filter(
+                    SubscriptionReminder.subscription_id == subscription.id,
+                    SubscriptionReminder.reminder_code == code,
+                    SubscriptionReminder.period_end == subscription.current_period_end,
+                )
+                .first()
+            )
+            if existing:
+                continue
+            reminder = SubscriptionReminder(
+                subscription_id=subscription.id,
+                customer_account_id=subscription.customer_account_id,
+                reminder_code=code,
+                period_end=subscription.current_period_end,
+            )
+            db.add(reminder)
+            reminders.append(reminder)
+    db.flush()
+    return reminders
