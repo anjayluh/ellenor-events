@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from uuid import UUID
 
 import httpx
-from fastapi import Depends, Header, HTTPException, Security, status
+from fastapi import Depends, Header, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from app.db.session import get_db
 from app.models.project_member import ProjectMember
 from app.models.user import User
 from app.services.auth_service import normalize_email, supabase_auth_headers, supabase_auth_url
+from app.services.subscription_service import require_project_write_access
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -175,6 +176,7 @@ def get_current_user(
 
 
 def get_project_membership(
+    request: Request,
     project_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -186,6 +188,8 @@ def get_project_membership(
     )
     if not membership:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this project")
+    if request.method != "GET" and not request.url.path.endswith("/read"):
+        require_project_write_access(db, membership)
     return membership
 
 

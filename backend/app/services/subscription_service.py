@@ -5,6 +5,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.billing import CustomerSubscription
+from app.models.project import Project
+from app.models.project_member import ProjectMember
+from app.core.config import settings
 
 
 def now_utc() -> datetime:
@@ -43,7 +46,36 @@ def subscription_lifecycle_status(subscription: CustomerSubscription, *, now: da
 
 
 def subscription_is_write_active(subscription: CustomerSubscription, *, now: datetime | None = None) -> bool:
-    return subscription_lifecycle_status(subscription, now=now) in {"ACTIVE", "EXPIRING_SOON"}
+    current = now or now_utc()
+    lifecycle = subscription_lifecycle_status(subscription, now=current)
+    if lifecycle in {"ACTIVE", "EXPIRING_SOON"}:
+        return True
+    if lifecycle == "PAST_DUE" and subscription.current_period_end:
+        return comparable_time(subscription.current_period_end) + timedelta(days=settings.billing_grace_period_days) > current
+    return False
+
+
+def require_project_write_access(db: Session, membership: ProjectMember) -> None:
+    project = db.query(Project).filter(Project.id == membership.project_id).first()
+    if not project:
+        return
+    subscriptions = (
+        db.query(CustomerSubscription)
+        .filter(CustomerSubscription.customer_account_id == project.customer_account_id)
+        .order_by(CustomerSubscription.created_at.desc())
+        .all()
+    )
+    if not subscriptions or any(subscription_is_write_active(subscription) for subscription in subscriptions):
+        return
+    from fastapi import HTTPException, status
+
+    raise HTTPException(
+        status_code=status.HTTP_402_PAYMENT_REQUIRED,
+        detail={
+            "code": "SUBSCRIPTION_READ_ONLY",
+            "message": "Your subscription has expired. Your event data is safe to view, but changes are paused until you renew.",
+        },
+    )
 
 
 def expire_due_subscriptions(db: Session, *, now: datetime | None = None) -> list[UUID]:

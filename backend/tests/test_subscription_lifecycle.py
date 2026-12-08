@@ -99,3 +99,34 @@ def test_renewal_reuses_subscription_and_blocks_duplicate_pending_payment(client
     assert duplicate.status_code == 409
     assert db_session.query(CustomerSubscription).count() == 1
     assert db_session.query(PaymentTransaction).filter(PaymentTransaction.subscription_id == subscription.id).count() == 1
+
+
+def test_expired_subscription_can_read_event_but_cannot_update_it(client, db_session):
+    owner = create_user(db_session, name="Read Only Owner")
+    project = create_project_with_member(db_session, owner)
+    package, price = seed_billing_catalog(db_session)
+    db_session.add(
+        CustomerSubscription(
+            customer_account_id=project.customer_account_id,
+            package_plan_id=package.id,
+            package_price_id=price.id,
+            status="EXPIRED",
+            access_source="PAID",
+            currency="UGX",
+            amount_minor=30000,
+            billing_interval="MONTHLY",
+            current_period_end=datetime.now(timezone.utc) - timedelta(days=1),
+        )
+    )
+    db_session.commit()
+
+    read_response = client.get(f"/projects/{project.id}", headers=auth_headers(owner))
+    update_response = client.patch(
+        f"/projects/{project.id}",
+        headers=auth_headers(owner),
+        json={"title": "Should remain unchanged"},
+    )
+
+    assert read_response.status_code == 200
+    assert update_response.status_code == 402
+    assert update_response.json()["detail"]["code"] == "SUBSCRIPTION_READ_ONLY"
