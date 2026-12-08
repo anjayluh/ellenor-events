@@ -138,7 +138,7 @@ Local development still uses `http://localhost:3000` for the frontend and `http:
 - Use Supabase logs as the MVP audit/operations fallback before adding a dedicated analytics product.
 - Keep production secrets in Vercel environment variables and Supabase settings only.
 
-The Vercel Cron job calls `/billing/maintenance/expire` hourly. It expires due subscriptions, revokes their paid entitlements, and creates deduplicated in-app reminder records. Set `CRON_SECRET` in the backend service environment before enabling production maintenance.
+On the free Vercel Hobby plan, the daily Vercel Cron job calls `/billing/maintenance/expire` at midnight UTC. It expires due subscriptions, revokes their paid entitlements, and creates deduplicated in-app reminder records. The endpoint processes all subscriptions due since the previous run, so the daily schedule remains safe without requiring a paid Vercel plan. Set `CRON_SECRET` in the backend service environment before enabling production maintenance.
 
 ## 8. Release Smoke Test
 

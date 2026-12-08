@@ -13,7 +13,7 @@
     }
   },
   "crons": [
-    { "path": "/billing/maintenance/expire", "schedule": "0 * * * *" }
+    { "path": "/billing/maintenance/expire", "schedule": "0 0 * * *" }
   ],
   "rewrites": [
     { "source": "/health", "destination": { "service": "backend" } },
