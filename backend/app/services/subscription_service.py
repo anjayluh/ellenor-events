@@ -1,0 +1,69 @@
+from calendar import monthrange
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models.billing import CustomerSubscription
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def comparable_time(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+EXPIRING_SOON_DAYS = 7
+
+
+def add_calendar_months(value: datetime, months: int = 1) -> datetime:
+    month_index = value.month - 1 + months
+    year = value.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(value.day, monthrange(year, month)[1])
+    return value.replace(year=year, month=month, day=day)
+
+
+def subscription_lifecycle_status(subscription: CustomerSubscription, *, now: datetime | None = None) -> str:
+    current = now or now_utc()
+    if subscription.status in {"CANCELLED", "SUSPENDED", "EXPIRED", "FAILED"}:
+        return subscription.status
+    period_end = comparable_time(subscription.current_period_end) if subscription.current_period_end else None
+    if period_end and period_end <= current:
+        return "EXPIRED"
+    if subscription.status == "PAST_DUE":
+        return "PAST_DUE"
+    if period_end and period_end <= current + timedelta(days=EXPIRING_SOON_DAYS):
+        return "EXPIRING_SOON"
+    if subscription.status == "ACTIVE":
+        return "ACTIVE"
+    return "PENDING"
+
+
+def subscription_is_write_active(subscription: CustomerSubscription, *, now: datetime | None = None) -> bool:
+    return subscription_lifecycle_status(subscription, now=now) in {"ACTIVE", "EXPIRING_SOON"}
+
+
+def expire_due_subscriptions(db: Session, *, now: datetime | None = None) -> list[UUID]:
+    current = now or now_utc()
+    expired_ids: list[UUID] = []
+    subscriptions = (
+        db.query(CustomerSubscription)
+        .filter(CustomerSubscription.status.in_(["ACTIVE", "PAST_DUE"]), CustomerSubscription.current_period_end.isnot(None), CustomerSubscription.current_period_end <= current)
+        .with_for_update()
+        .all()
+    )
+    for subscription in subscriptions:
+        if subscription.status == "EXPIRED":
+            continue
+        subscription.status = "EXPIRED"
+        subscription.ended_at = subscription.ended_at or current
+        subscription.updated_at = current
+        from app.services.billing_service import deactivate_subscription_entitlements
+
+        deactivate_subscription_entitlements(db, subscription)
+        expired_ids.append(subscription.id)
+    db.flush()
+    return expired_ids

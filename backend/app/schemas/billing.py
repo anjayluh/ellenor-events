@@ -9,6 +9,11 @@ class CheckoutCreate(BaseModel):
     customer_account_id: UUID | None = None
 
 
+class RenewalCreate(BaseModel):
+    subscription_id: UUID
+    package_price_id: UUID
+
+
 class CheckoutRead(BaseModel):
     transaction_id: UUID
     subscription_id: UUID
@@ -61,6 +66,8 @@ class CustomerSubscriptionRead(BaseModel):
     entitlement_summary: list[dict] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime | None = None
+    lifecycle_status: str | None = None
+    next_renewal_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

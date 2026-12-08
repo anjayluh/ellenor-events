@@ -17,6 +17,7 @@ from app.services.catalog_service import price_is_current
 from app.services.customer_account_service import get_or_create_primary_account_for_user, require_account_member
 from app.services.package_entitlement_service import get_package_grants
 from app.services.payment_provider import PaymentProvider, get_payment_provider
+from app.services.subscription_service import add_calendar_months
 
 
 def now_utc() -> datetime:
@@ -32,7 +33,7 @@ def add_period(start: datetime, billing_interval: str) -> datetime:
         return start + timedelta(days=365)
     if billing_interval == "ONE_TIME":
         return start + timedelta(days=365)
-    return start + timedelta(days=30)
+    return add_calendar_months(start)
 
 
 def require_account_owner(db: Session, customer_account_id: UUID, user_id: UUID) -> CustomerAccountMember:
@@ -131,6 +132,68 @@ def create_checkout(
     return subscription, transaction
 
 
+def create_renewal_checkout(
+    db: Session,
+    *,
+    current_user: CurrentUser,
+    subscription_id: UUID,
+    package_price_id: UUID,
+    provider: PaymentProvider | None = None,
+) -> tuple[CustomerSubscription, PaymentTransaction]:
+    subscription = db.query(CustomerSubscription).filter(CustomerSubscription.id == subscription_id).with_for_update().first()
+    if not subscription:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")
+    require_account_owner(db, subscription.customer_account_id, current_user.id)
+    lifecycle = subscription.status
+    if lifecycle not in {"ACTIVE", "PAST_DUE", "EXPIRED", "CANCELLED", "FAILED"}:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Subscription is not ready for renewal")
+    pending = (
+        db.query(PaymentTransaction)
+        .filter(PaymentTransaction.subscription_id == subscription.id, PaymentTransaction.status.in_(["INITIATED", "PENDING"]))
+        .first()
+    )
+    if pending:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A renewal payment is already in progress")
+    price, package = get_price_with_package_or_404(db, package_price_id)
+    validate_checkout_price(price, package)
+    active_provider = provider or get_payment_provider()
+    provider_reference = f"ellenor-renewal-{subscription.id.hex}-{uuid4().hex[:8]}"
+    transaction = PaymentTransaction(
+        customer_account_id=subscription.customer_account_id,
+        subscription_id=subscription.id,
+        package_price_id=price.id,
+        amount_minor=price.amount_minor,
+        currency=price.currency,
+        provider=active_provider.name,
+        provider_reference=provider_reference,
+        status="INITIATED",
+        metadata_json={
+            "renewal": True,
+            "target_package_plan_id": str(package.id),
+            "target_package_price_id": str(price.id),
+            "package_code": package.code,
+        },
+    )
+    with trusted_backend_write(db):
+        db.add(transaction)
+        db.flush()
+    session = active_provider.create_checkout_session(
+        transaction_id=transaction.id,
+        provider_reference=provider_reference,
+        amount_minor=transaction.amount_minor,
+        currency=transaction.currency,
+        customer_email=current_user.email,
+        redirect_url=settings.checkout_redirect_url,
+        metadata={"subscription_id": str(subscription.id), "customer_account_id": str(subscription.customer_account_id), "renewal": True},
+    )
+    with trusted_backend_write(db):
+        transaction.checkout_url = session.checkout_url
+        transaction.metadata_json = {**(transaction.metadata_json or {}), "provider_payload": session.provider_payload}
+        transaction.updated_at = now_utc()
+        db.flush()
+    return subscription, transaction
+
+
 def source_matches_subscription(entitlement: AccountEntitlement, subscription: CustomerSubscription) -> bool:
     return (entitlement.metadata_json or {}).get("subscription_id") == str(subscription.id)
 
@@ -195,7 +258,10 @@ def activate_subscription(db: Session, subscription: CustomerSubscription, *, pe
 
 
 def renew_subscription(db: Session, subscription: CustomerSubscription, *, period_end: datetime | None = None) -> CustomerSubscription:
-    start = subscription.current_period_end or now_utc()
+    existing_period_end = subscription.current_period_end
+    if existing_period_end and existing_period_end.tzinfo is None:
+        existing_period_end = existing_period_end.replace(tzinfo=timezone.utc)
+    start = existing_period_end if existing_period_end and existing_period_end > now_utc() else now_utc()
     end = period_end or add_period(start, subscription.billing_interval)
     subscription.current_period_start = start
     subscription.current_period_end = end
@@ -267,7 +333,22 @@ def process_verified_payment(db: Session, transaction: PaymentTransaction, verif
     transaction.updated_at = now_utc()
     subscription = db.query(CustomerSubscription).filter(CustomerSubscription.id == transaction.subscription_id).first() if transaction.subscription_id else None
     if verified_status == "SUCCESSFUL" and subscription:
-        activate_subscription(db, subscription)
+        renewal_metadata = transaction.metadata_json or {}
+        if renewal_metadata.get("renewal"):
+            target_package_id = renewal_metadata.get("target_package_plan_id")
+            target_price_id = renewal_metadata.get("target_package_price_id")
+            if target_package_id and target_price_id:
+                target_price, target_package = get_price_with_package_or_404(db, UUID(target_price_id))
+                if target_package.id != UUID(target_package_id):
+                    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Renewal package did not match its payment")
+                subscription.package_plan_id = target_package.id
+                subscription.package_price_id = target_price.id
+                subscription.amount_minor = target_price.amount_minor
+                subscription.currency = target_price.currency
+                subscription.billing_interval = target_price.billing_interval
+            renew_subscription(db, subscription)
+        else:
+            activate_subscription(db, subscription)
     elif verified_status == "FAILED" and subscription and subscription.status != "ACTIVE":
         subscription.status = "FAILED"
         subscription.updated_at = now_utc()

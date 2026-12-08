@@ -16,6 +16,7 @@ from app.schemas.billing import (
     FlutterwaveWebhookRead,
     MarketingAccessTokenRedeem,
     PaymentTransactionRead,
+    RenewalCreate,
     SubscriptionCancelRequest,
 )
 from app.services.billing_service import (
@@ -24,11 +25,13 @@ from app.services.billing_service import (
     list_account_payments,
     list_account_subscriptions,
     process_provider_webhook,
+    create_renewal_checkout,
     redeem_marketing_access_token,
     require_account_owner,
 )
 from app.services.customer_account_service import list_user_account_memberships
 from app.services.payment_provider import get_payment_provider
+from app.services.subscription_service import subscription_lifecycle_status
 
 router = APIRouter()
 
@@ -76,6 +79,8 @@ def serialize_subscription(subscription: CustomerSubscription, db: Session) -> C
         entitlement_summary=subscription_entitlement_summary(db, subscription),
         created_at=subscription.created_at,
         updated_at=subscription.updated_at,
+        lifecycle_status=subscription_lifecycle_status(subscription),
+        next_renewal_at=subscription.current_period_end if subscription.status == "ACTIVE" else None,
     )
 
 
@@ -90,6 +95,32 @@ def start_checkout(payload: CheckoutCreate, current_user: CurrentUser = Depends(
         subscription_id=subscription.id,
         customer_account_id=subscription.customer_account_id,
         package_price_id=payload.package_price_id,
+        amount_minor=transaction.amount_minor,
+        currency=transaction.currency,
+        billing_interval=subscription.billing_interval,
+        provider=transaction.provider,
+        provider_reference=transaction.provider_reference,
+        checkout_url=transaction.checkout_url or "",
+        status=transaction.status,
+    )
+
+
+@router.post("/subscription/renew", response_model=CheckoutRead)
+def start_renewal(payload: RenewalCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    subscription, transaction = create_renewal_checkout(
+        db,
+        current_user=current_user,
+        subscription_id=payload.subscription_id,
+        package_price_id=payload.package_price_id,
+    )
+    db.commit()
+    db.refresh(subscription)
+    db.refresh(transaction)
+    return CheckoutRead(
+        transaction_id=transaction.id,
+        subscription_id=subscription.id,
+        customer_account_id=subscription.customer_account_id,
+        package_price_id=transaction.package_price_id,
         amount_minor=transaction.amount_minor,
         currency=transaction.currency,
         billing_interval=subscription.billing_interval,
