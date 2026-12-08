@@ -203,6 +203,13 @@ class Settings(BaseSettings):
             errors.append("auth redirect origins include localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock payment provider is not allowed in production")
+        if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
+            errors.append("payment provider is unsupported")
+        if self.is_production and self.payment_provider == "morzepay":
+            if not self.morzepay_api_key:
+                errors.append("Morzepay API key is missing")
+            if not self.morzepay_webhook_secret:
+                errors.append("Morzepay webhook secret is missing")
         if self.is_production and self.email_provider == "mock":
             errors.append("mock email provider is not allowed in production")
         if self.is_production and self.email_provider == "resend" and not self.resend_api_key:
@@ -244,6 +251,13 @@ class Settings(BaseSettings):
             errors.append("auth_redirect_origins_include_localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock_payment_provider_in_production")
+        if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
+            errors.append("payment_provider_unsupported")
+        if self.is_production and self.payment_provider == "morzepay":
+            if not self.morzepay_api_key:
+                errors.append("morzepay_api_key_missing")
+            if not self.morzepay_webhook_secret:
+                errors.append("morzepay_webhook_secret_missing")
         if self.is_production and self.email_provider == "mock":
             errors.append("mock_email_provider_in_production")
         if self.is_production and self.email_provider == "resend" and not self.resend_api_key:

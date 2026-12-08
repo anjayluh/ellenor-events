@@ -84,6 +84,9 @@ Top-level rewrites route backend API paths to the `backend` service and all othe
 | `FLUTTERWAVE_PUBLIC_KEY` | Production, Preview | Flutterwave public key, used for provider setup/reference. |
 | `FLUTTERWAVE_WEBHOOK_SECRET` | Production, Preview | Required to verify Flutterwave webhook authenticity. |
 | `FLUTTERWAVE_BASE_URL` | Production, Preview | Usually `https://api.flutterwave.com/v3`. |
+| `MORZEPAY_API_KEY` | Production, Preview | Required only when `PAYMENT_PROVIDER=morzepay`; keep the `mp_test_` or `mp_live_` key server-only. |
+| `MORZEPAY_WEBHOOK_SECRET` | Production, Preview | Required only when `PAYMENT_PROVIDER=morzepay`; keep the `whsec_` signing secret server-only. |
+| `MORZEPAY_BASE_URL` | Production, Preview | Keep `https://morzepay.com/v1` unless Morzepay provides a different documented environment URL. |
 | `BILLING_CHECKOUT_REDIRECT_URL` | Production, Preview | Frontend return URL after provider checkout, for example `<FRONTEND_URL>/billing`. |
 | `NEXT_PUBLIC_API_BASE_URL` | Usually unset | Leave unset for Vercel Services same-origin routing. Set only if intentionally calling a separate backend origin. |
 
@@ -106,6 +109,20 @@ To activate Flutterwave later:
 7. Deploy or restart the backend.
 8. Run a controlled test transaction and verify subscription/entitlement activation.
 9. Switch to live credentials only after the controlled test succeeds.
+
+To activate Morzepay sandbox or production later:
+
+1. Create the Ellenor Events Morzepay account and enable test mode for QA.
+2. Create a server-only Morzepay API key with checkout and transaction-read permissions.
+3. Configure the public webhook URL as `/billing/webhooks/morzepay` in Morzepay Payment notifications.
+4. Copy the generated webhook signing secret into `MORZEPAY_WEBHOOK_SECRET`.
+5. Set `MORZEPAY_API_KEY` and keep `MORZEPAY_BASE_URL=https://morzepay.com/v1`.
+6. Set `PAYMENT_PROVIDER=morzepay` and `BILLING_CHECKOUT_REDIRECT_URL` to the deployed billing page.
+7. Deploy or restart the backend and send a Morzepay test webhook from the dashboard.
+8. Run a controlled sandbox checkout and verify subscription/entitlement activation from the webhook and server-side transaction lookup.
+9. Use a live key only after the sandbox flow succeeds and the webhook is confirmed.
+
+Morzepay credentials remain backend-only. The hosted checkout return URL does not activate access; the backend requires a valid signed webhook and server-side transaction verification. See the [Morzepay checkout API](https://morzepay.com/docs/api/create-checkout), [webhook verification guide](https://morzepay.com/docs/api/verify-webhooks), and [test mode guide](https://morzepay.com/docs/api/testing).
 
 ## 6. CORS
 
