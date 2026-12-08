@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { apiGet } from "../lib/api";
 import { activeSubscription, customerStatusLabel, entitlementName, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys, subscriptionEntitlementQuantity } from "../lib/customer-display";
 import type { BillingOverview } from "../lib/types";
@@ -47,10 +48,12 @@ export function BillingClientPage() {
               <p>{formatAmount(currentSubscription.amount_minor, currentSubscription.currency)} / {formatBillingInterval(currentSubscription.billing_interval)}</p>
               <p>Started: {formatDate(currentSubscription.started_at ?? currentSubscription.current_period_start)}</p>
               <p>{currentSubscription.current_period_end ? `Renews or expires on ${formatDate(currentSubscription.current_period_end)}` : "Renewal or expiry date is not set yet."}</p>
+              {currentSubscription.lifecycle_status === "EXPIRED" || currentSubscription.status === "EXPIRED" ? <p className="helperText">Your event data remains available in read-only mode. Renew your package to make changes again.</p> : null}
               <p className="helperText">
                 {currentSubscription.access_source === "MARKETING" ? "This access was granted through an Ellenor Events promotion." : "This access is connected to your selected package."}
                 {currentSubscription.cancel_at_period_end ? " It is set to end at the current period close." : ""}
               </p>
+              {currentSubscription.lifecycle_status !== "ACTIVE" && currentSubscription.status !== "ACTIVE" ? <Link className="primaryButton" href="/packages">Renew subscription</Link> : null}
             </>
           ) : (
             <p className="helperText">Choose an active package to see subscription details.</p>
@@ -113,6 +116,14 @@ export function BillingClientPage() {
             <StateBlock title="No payment attempts yet" message="Payment history will appear here after checkout begins." />
           )}
         </section>
+        {overview.reminders.length ? (
+          <section className="panel dashboardCard">
+            <p className="eyebrow">Subscription reminders</p>
+            <h2>Keep your planning access active</h2>
+            <p className="helperText">Your subscription needs attention. Renew before access becomes read-only.</p>
+            <Link className="ghostButton" href="/packages">Review packages</Link>
+          </section>
+        ) : null}
       </section>
     </section>
   );

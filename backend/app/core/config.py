@@ -204,6 +204,8 @@ class Settings(BaseSettings):
             errors.append("auth redirect origins include localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock payment provider is not allowed in production")
+        if self.is_production and not self.cron_secret:
+            errors.append("subscription maintenance secret is missing")
         if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
             errors.append("payment provider is unsupported")
         if self.is_production and self.payment_provider == "morzepay":
@@ -252,6 +254,8 @@ class Settings(BaseSettings):
             errors.append("auth_redirect_origins_include_localhost")
         if self.is_production and self.payment_provider == "mock":
             errors.append("mock_payment_provider_in_production")
+        if self.is_production and not self.cron_secret:
+            errors.append("cron_secret_missing")
         if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
             errors.append("payment_provider_unsupported")
         if self.is_production and self.payment_provider == "morzepay":

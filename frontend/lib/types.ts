@@ -567,11 +567,24 @@ export type CustomerSubscription = {
   entitlement_summary: Array<Record<string, unknown>>;
   created_at: string;
   updated_at?: string | null;
+  lifecycle_status?: string | null;
+  next_renewal_at?: string | null;
 };
 
 export type BillingOverview = {
   subscriptions: CustomerSubscription[];
   payments: PaymentTransaction[];
+  reminders: SubscriptionReminder[];
+};
+
+export type SubscriptionReminder = {
+  id: string;
+  subscription_id: string;
+  customer_account_id: string;
+  reminder_code: string;
+  period_end: string;
+  created_at: string;
+  acknowledged_at?: string | null;
 };
 
 export type CheckoutResponse = {

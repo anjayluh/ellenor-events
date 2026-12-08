@@ -79,6 +79,7 @@ Top-level rewrites route backend API paths to the `backend` service and all othe
 | `WHATSAPP_CLOUD_API_TOKEN` | Production, Preview | Optional until WhatsApp Cloud API sending is enabled. |
 | `WHATSAPP_PHONE_NUMBER_ID` | Production, Preview | Optional until WhatsApp Cloud API sending is enabled. |
 | `NOTIFICATION_MAX_ATTEMPTS` | Production, Preview | Notification retry limit. |
+| `CRON_SECRET` | Production | Server-only secret used by the scheduled subscription-expiry maintenance endpoint. Vercel Cron sends it as a bearer token. |
 | `PAYMENT_PROVIDER` | Production, Preview | Use `mock` only for controlled preview/QA without real money. Use `flutterwave` when Flutterwave credentials are ready. |
 | `FLUTTERWAVE_SECRET_KEY` | Production, Preview | Required only when `PAYMENT_PROVIDER=flutterwave`; keep server-only. |
 | `FLUTTERWAVE_PUBLIC_KEY` | Production, Preview | Flutterwave public key, used for provider setup/reference. |
@@ -136,6 +137,8 @@ Local development still uses `http://localhost:3000` for the frontend and `http:
 - GitHub Actions `Uptime` pings the production health endpoint every 30 minutes when repository variable `PRODUCTION_API_HEALTH_URL` is configured.
 - Use Supabase logs as the MVP audit/operations fallback before adding a dedicated analytics product.
 - Keep production secrets in Vercel environment variables and Supabase settings only.
+
+The Vercel Cron job calls `/billing/maintenance/expire` hourly. It expires due subscriptions, revokes their paid entitlements, and creates deduplicated in-app reminder records. Set `CRON_SECRET` in the backend service environment before enabling production maintenance.
 
 ## 8. Release Smoke Test
 

@@ -45,10 +45,17 @@ export function PackageCatalogPage() {
   if (status === "error") return <StateBlock title="Packages unavailable" message={message} />;
   if (!packages.length) return <StateBlock title="Packages coming soon" message="Ellenor Events packages are being prepared." />;
 
+  const currentSubscription = activeSubscription(billing?.subscriptions ?? []);
+
   async function startCheckout(price: PackagePrice) {
     setCheckoutStatus((current) => ({ ...current, [price.id]: "Preparing checkout..." }));
     try {
-      const response = await apiPost<CheckoutResponse, { package_price_id: string }>("/billing/checkout", { package_price_id: price.id });
+      const renewalSubscription = currentSubscription && currentSubscription.status !== "ACTIVE" ? currentSubscription : null;
+      const endpoint = renewalSubscription ? "/billing/subscription/renew" : "/billing/checkout";
+      const body = renewalSubscription
+        ? { subscription_id: renewalSubscription.id, package_price_id: price.id }
+        : { package_price_id: price.id };
+      const response = await apiPost<CheckoutResponse, typeof body>(endpoint, body);
       setCheckoutStatus((current) => ({ ...current, [price.id]: "Redirecting to payment..." }));
       window.location.href = response.checkout_url;
     } catch (error) {
@@ -56,7 +63,6 @@ export function PackageCatalogPage() {
     }
   }
 
-  const currentSubscription = activeSubscription(billing?.subscriptions ?? []);
   const activePackagePriceId = currentSubscription?.status === "ACTIVE" ? currentSubscription.package_price_id : null;
   const activePackagePlanId = currentSubscription?.status === "ACTIVE" ? currentSubscription.package_plan_id : null;
   const isAuthenticated = Boolean(getAccessToken());
@@ -88,7 +94,7 @@ export function PackageCatalogPage() {
                 <Link className="primaryButton" href="/login">Sign in to choose</Link>
               ) : catalogPackage.prices.length ? catalogPackage.prices.map((price) => (
                 <button className={activePackagePriceId === price.id ? "ghostButton" : "primaryButton"} data-icon={activePackagePriceId === price.id ? "✓" : "→"} disabled={activePackagePriceId === price.id || checkoutStatus[price.id] === "Preparing checkout..." || checkoutStatus[price.id] === "Redirecting to payment..."} key={price.id} type="button" onClick={() => void startCheckout(price)}>
-                  {activePackagePriceId === price.id ? "Current package" : checkoutStatus[price.id] === "Preparing checkout..." ? "Preparing..." : "Choose package"}
+                  {activePackagePriceId === price.id ? "Current package" : checkoutStatus[price.id] === "Preparing checkout..." ? "Preparing..." : currentSubscription && currentSubscription.status !== "ACTIVE" ? "Renew with this package" : "Choose package"}
                 </button>
               )) : <button className="ghostButton" disabled type="button">Checkout coming soon</button>}
             </div>

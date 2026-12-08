@@ -176,10 +176,10 @@ def get_current_user(
 
 
 def get_project_membership(
-    request: Request,
     project_id: UUID,
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
+    request: Request = None,
 ) -> ProjectMember:
     membership = (
         db.query(ProjectMember)
@@ -188,7 +188,7 @@ def get_project_membership(
     )
     if not membership:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this project")
-    if request.method != "GET" and not request.url.path.endswith("/read"):
+    if request and request.method != "GET" and not request.url.path.endswith("/read"):
         require_project_write_access(db, membership)
     return membership
 

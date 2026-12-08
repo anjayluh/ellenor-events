@@ -12,6 +12,9 @@
       "entrypoint": "app.main:app"
     }
   },
+  "crons": [
+    { "path": "/billing/maintenance/expire", "schedule": "0 * * * *" }
+  ],
   "rewrites": [
     { "source": "/health", "destination": { "service": "backend" } },
     { "source": "/health/(.*)", "destination": { "service": "backend" } },
