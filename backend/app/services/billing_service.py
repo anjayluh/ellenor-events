@@ -304,8 +304,15 @@ def get_or_create_payment_event(db: Session, *, provider: PaymentProvider, paylo
     return event, True
 
 
-def process_provider_webhook(db: Session, *, provider: PaymentProvider, headers: dict[str, str], payload: dict) -> tuple[PaymentEvent, PaymentTransaction | None, CustomerSubscription | None]:
-    if not provider.verify_webhook_signature(headers, payload):
+def process_provider_webhook(
+    db: Session,
+    *,
+    provider: PaymentProvider,
+    headers: dict[str, str],
+    payload: dict,
+    raw_body: bytes | None = None,
+) -> tuple[PaymentEvent, PaymentTransaction | None, CustomerSubscription | None]:
+    if not provider.verify_webhook_signature(headers, payload, raw_body):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid payment webhook signature")
     webhook_payment = provider.parse_webhook(payload)
     if not webhook_payment.provider_reference:

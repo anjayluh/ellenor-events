@@ -135,9 +135,29 @@ def redeem_access_token(payload: MarketingAccessTokenRedeem, current_user: Curre
 
 @router.post("/webhooks/flutterwave", response_model=FlutterwaveWebhookRead)
 async def flutterwave_webhook(request: Request, db: Session = Depends(get_db)):
-    payload = await request.json()
+    raw_body = await request.body()
+    import json
+
+    payload = json.loads(raw_body)
     provider = get_payment_provider("mock" if get_payment_provider().name == "mock" else "flutterwave")
-    event, transaction, subscription = process_provider_webhook(db, provider=provider, headers=dict(request.headers), payload=payload)
+    event, transaction, subscription = process_provider_webhook(db, provider=provider, headers=dict(request.headers), payload=payload, raw_body=raw_body)
+    db.commit()
+    return FlutterwaveWebhookRead(
+        status=event.status,
+        event_id=event.id,
+        transaction_id=transaction.id if transaction else None,
+        subscription_id=subscription.id if subscription else None,
+    )
+
+
+@router.post("/webhooks/morzepay", response_model=FlutterwaveWebhookRead)
+async def morzepay_webhook(request: Request, db: Session = Depends(get_db)):
+    raw_body = await request.body()
+    import json
+
+    payload = json.loads(raw_body)
+    provider = get_payment_provider("morzepay")
+    event, transaction, subscription = process_provider_webhook(db, provider=provider, headers=dict(request.headers), payload=payload, raw_body=raw_body)
     db.commit()
     return FlutterwaveWebhookRead(
         status=event.status,

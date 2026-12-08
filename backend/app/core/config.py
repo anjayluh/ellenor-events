@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     flutterwave_public_key: str | None = None
     flutterwave_webhook_secret: str | None = None
     flutterwave_base_url: str = "https://api.flutterwave.com/v3"
+    morzepay_api_key: str | None = None
+    morzepay_webhook_secret: str | None = None
+    morzepay_base_url: str = "https://morzepay.com/v1"
     billing_checkout_redirect_url: str | None = None
     billing_grace_period_days: int = 7
     document_storage_bucket: str = "event-documents"
