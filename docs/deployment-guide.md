@@ -140,6 +140,8 @@ Local development still uses `http://localhost:3000` for the frontend and `http:
 
 On the free Vercel Hobby plan, the daily Vercel Cron job calls `/billing/maintenance/expire` at midnight UTC. It expires due subscriptions, revokes their paid entitlements, and creates deduplicated in-app reminder records. The endpoint processes all subscriptions due since the previous run, so the daily schedule remains safe without requiring a paid Vercel plan. Set `CRON_SECRET` in the backend service environment before enabling production maintenance.
 
+The safe verification process is the isolated backend test `test_maintenance_is_safe_and_idempotent_on_isolated_data`. It injects a fixed UTC instant, uses only test-database rows, verifies expiry and reminder transitions, confirms a renewed subscription is left active, and runs the reminder step twice to prove deduplication. Do not invoke the production maintenance endpoint for testing without approval; a valid invocation changes due subscription statuses, deactivates paid entitlements, and creates reminder records.
+
 ## 8. Release Smoke Test
 
 Run these checks after each production deploy:

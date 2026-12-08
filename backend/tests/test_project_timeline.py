@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.project_member import ProjectMember
 from app.models.timeline import ProjectTimelineItem
+from app.services import project_timeline_service
 from conftest import auth_headers, create_project_with_member, create_user
 
 
@@ -28,13 +29,15 @@ def make_payload(start: datetime, end: datetime, **overrides):
     return payload
 
 
-def test_timeline_crud_filters_and_summary(client, db_session: Session):
+def test_timeline_crud_filters_and_summary(client, db_session: Session, monkeypatch):
     owner = create_user(db_session, name="Owner")
     assignee = create_user(db_session, name="Grace", email="grace@example.com")
     project = create_project_with_member(db_session, owner, title="Timeline Wedding")
     db_session.add(ProjectMember(project_id=project.id, user_id=assignee.id, role="COMMITTEE_MEMBER", permissions_level=None, budget_visibility_mode="NO_ACCESS"))
     db_session.commit()
-    start = datetime.now(timezone.utc) + timedelta(days=1, hours=2)
+    fixed_now = datetime(2026, 1, 15, 6, tzinfo=timezone.utc)
+    monkeypatch.setattr(project_timeline_service, "now_utc", lambda: fixed_now)
+    start = fixed_now + timedelta(days=1, hours=2)
     end = start + timedelta(hours=1)
     headers = auth_headers(owner)
 
@@ -141,10 +144,11 @@ def test_timeline_conflict_detection_overlaps_touching_and_cancelled_items(clien
     assert summary["conflicts"] == 2
 
 
-def test_timeline_today_and_current_summary(client, db_session: Session):
+def test_timeline_today_and_current_summary(client, db_session: Session, monkeypatch):
     owner = create_user(db_session, name="Owner")
     project = create_project_with_member(db_session, owner, title="Today Timeline")
-    now = datetime.now(timezone.utc)
+    now = datetime(2026, 1, 15, 6, tzinfo=timezone.utc)
+    monkeypatch.setattr(project_timeline_service, "now_utc", lambda: now)
     db_session.add_all(
         [
             ProjectTimelineItem(project_id=project.id, title="Current item", category="PROGRAM", start_at=now - timedelta(minutes=10), end_at=now + timedelta(minutes=50), status="UPCOMING"),
