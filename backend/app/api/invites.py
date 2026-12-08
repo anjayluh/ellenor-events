@@ -14,6 +14,7 @@ from app.schemas.invite import InviteAccept, InviteAcceptRead, InviteAnalytics, 
 from app.services.audit_service import write_audit_log
 from app.services.email_service import build_email_invite_payload, member_invitation_copy
 from app.services.notification_service import create_notification, deliver_notification
+from app.services.subscription_service import require_project_write_access
 from app.services.invite_service import (
     aware_datetime,
     build_invite_link,
@@ -32,7 +33,7 @@ from app.services.whatsapp_service import build_whatsapp_invite_url
 router = APIRouter()
 
 
-def require_invite_permission(project_id: UUID, current_user: CurrentUser, db: Session) -> ProjectMember:
+def require_invite_permission(project_id: UUID, current_user: CurrentUser, db: Session, *, write: bool = False) -> ProjectMember:
     membership = (
         db.query(ProjectMember)
         .filter(ProjectMember.project_id == project_id, ProjectMember.user_id == current_user.id)
@@ -40,6 +41,8 @@ def require_invite_permission(project_id: UUID, current_user: CurrentUser, db: S
     )
     if not membership:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this project")
+    if write:
+        require_project_write_access(db, membership)
     require_permission(ProjectRole(membership.role), getattr(membership, "permissions_json", None), PROJECT_ADMIN_ROLES, GUEST_INVITES_MANAGE_PERMISSION)
     return membership
 
@@ -66,7 +69,7 @@ def serialize_invite(invite: Invite) -> InviteRead:
 
 @router.post("", response_model=InviteRead)
 def create_invite(payload: InviteCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    require_invite_permission(payload.project_id, current_user, db)
+    require_invite_permission(payload.project_id, current_user, db, write=True)
     token = generate_invite_token()
     invite = Invite(
         project_id=payload.project_id,
@@ -164,7 +167,7 @@ def resend_invite(invite_id: UUID, current_user: CurrentUser = Depends(get_curre
     invite = db.query(Invite).filter(Invite.id == invite_id).first()
     if not invite:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
-    require_invite_permission(invite.project_id, current_user, db)
+    require_invite_permission(invite.project_id, current_user, db, write=True)
     if invite.status == "accepted":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Accepted invites cannot be resent")
     invite_link = build_invite_link(invite.token)
@@ -197,7 +200,7 @@ def cancel_invite(invite_id: UUID, current_user: CurrentUser = Depends(get_curre
     invite = db.query(Invite).filter(Invite.id == invite_id).first()
     if not invite:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
-    require_invite_permission(invite.project_id, current_user, db)
+    require_invite_permission(invite.project_id, current_user, db, write=True)
     if invite.status == "accepted":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Accepted invites cannot be cancelled")
     invite.status = "cancelled"
