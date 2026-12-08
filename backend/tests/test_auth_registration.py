@@ -2,10 +2,11 @@ import httpx
 import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
+from uuid import UUID
 
 from app.api.auth import request_origin
 from app.schemas.auth import PasswordResetRequest, RegisterRequest
-from app.services.auth_service import register_with_supabase_password, request_supabase_password_reset
+from app.services.auth_service import refresh_supabase_session, register_with_supabase_password, request_supabase_password_reset
 
 
 def test_request_origin_uses_forwarded_host_when_browser_origin_is_missing():
@@ -150,6 +151,39 @@ class ExistingAccountAdminListResponse:
                 }
             ]
         }
+
+
+def test_refresh_supabase_session_rotates_tokens_and_preserves_user(db_session, monkeypatch):
+    from app.core.config import settings
+    from conftest import create_user
+
+    user_id = UUID("4244a39f-8b81-4499-ba1f-946e10511290")
+    user = create_user(db_session, email="person@example.com")
+    user.id = user_id
+    db_session.flush()
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_anon_key", "anon-key")
+    monkeypatch.setattr(
+        "app.services.auth_service.httpx.post",
+        lambda *args, **kwargs: httpx.Response(
+            200,
+            json={
+                "access_token": "rotated-access-token",
+                "refresh_token": "rotated-refresh-token",
+                "expires_in": 3600,
+                "expires_at": 1900000000,
+                "user": {"id": str(user_id), "email": "person@example.com", "user_metadata": {"name": "Person"}},
+            },
+            request=httpx.Request("POST", "https://example.supabase.co/auth/v1/token"),
+        ),
+    )
+
+    session, local_user, auth_user = refresh_supabase_session(db_session, "old-refresh-token")
+
+    assert session["access_token"] == "rotated-access-token"
+    assert session["refresh_token"] == "rotated-refresh-token"
+    assert local_user.id == user.id
+    assert auth_user.email == "person@example.com"
 
 
 def test_registration_detects_confirmed_obfuscated_account_without_service_role(db_session, monkeypatch):

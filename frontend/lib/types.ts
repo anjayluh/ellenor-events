@@ -125,6 +125,9 @@ export type AuthUser = {
 export type AuthToken = {
   access_token: string;
   token_type: "bearer";
+  refresh_token?: string | null;
+  expires_in?: number | null;
+  expires_at?: number | null;
   user: AuthUser;
 };
 

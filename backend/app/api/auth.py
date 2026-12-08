@@ -1,13 +1,13 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.auth import AuthMessage, AuthToken, AuthUser, ConfirmationResendRequest, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest
+from app.schemas.auth import AuthMessage, AuthToken, AuthUser, ConfirmationResendRequest, LoginRequest, PasswordResetConfirm, PasswordResetRequest, RegisterRequest, SessionRefreshRequest
 from app.api.dependencies import CurrentUser, get_current_user, trusted_backend_write
-from app.services.auth_service import confirm_supabase_password_reset, delete_supabase_auth_user, ensure_user_can_authenticate, get_or_create_local_user, login_with_supabase_password, register_with_supabase_password, request_supabase_password_reset, resend_signup_confirmation, soft_delete_local_user
+from app.services.auth_service import confirm_supabase_password_reset, delete_supabase_auth_user, ensure_user_can_authenticate, get_or_create_local_user, login_with_supabase_password, refresh_supabase_session, register_with_supabase_password, request_supabase_password_reset, resend_signup_confirmation, soft_delete_local_user
 
 router = APIRouter()
 
@@ -62,17 +62,38 @@ def register(request: Request, payload: RegisterRequest, db: Session = Depends(g
 @router.post("/login", response_model=AuthToken)
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthToken:
     if settings.auth_provider == "supabase":
-        token, local_user, auth_user = login_with_supabase_password(db, payload)
+        token, local_user, auth_user, session = login_with_supabase_password(db, payload)
         db.commit()
         auth_user.account_type = local_user.account_type
         auth_user.status = local_user.status
-        return AuthToken(access_token=token, user=auth_user)
+        return AuthToken(
+            access_token=token,
+            refresh_token=session.get("refresh_token"),
+            expires_in=session.get("expires_in"),
+            expires_at=session.get("expires_at"),
+            user=auth_user,
+        )
 
     user = get_or_create_local_user(db, str(payload.email))
     ensure_user_can_authenticate(user)
     token = create_access_token(user.id, extra_claims={"auth_provider": "local_dev"})
     db.commit()
     return serialize_auth_token(token, user)
+
+
+@router.post("/refresh", response_model=AuthToken)
+def refresh_session(payload: SessionRefreshRequest, db: Session = Depends(get_db)) -> AuthToken:
+    if not settings.uses_remote_supabase_auth:
+        raise HTTPException(status_code=401, detail="Session refresh is not available")
+    session, user, auth_user = refresh_supabase_session(db, payload.refresh_token)
+    db.commit()
+    return AuthToken(
+        access_token=session["access_token"],
+        refresh_token=session["refresh_token"],
+        expires_in=session.get("expires_in"),
+        expires_at=session.get("expires_at"),
+        user=auth_user,
+    )
 
 
 @router.post("/confirmation/resend", response_model=AuthMessage)

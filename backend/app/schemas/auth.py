@@ -33,6 +33,10 @@ class PasswordResetConfirm(BaseModel):
     password: str = Field(min_length=8)
 
 
+class SessionRefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=10)
+
+
 class AuthUser(BaseModel):
     id: UUID
     name: str | None = None
@@ -45,6 +49,9 @@ class AuthUser(BaseModel):
 class AuthToken(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str | None = None
+    expires_in: int | None = None
+    expires_at: int | None = None
     user: AuthUser
 
 

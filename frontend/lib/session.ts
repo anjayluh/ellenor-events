@@ -3,6 +3,7 @@ import { clearActiveProjectId } from "./active-project";
 import { clearCachedProjects } from "./project-cache";
 
 const TOKEN_KEY = "eecs_access_token";
+const REFRESH_TOKEN_KEY = "eecs_refresh_token";
 const USER_KEY = "eecs_user";
 const AUTH_EVENT = "eecs-auth-change";
 const SESSION_NOTICE_KEY = "eecs_session_notice";
@@ -18,6 +19,7 @@ function emitAuthChange(detail: AuthChangeDetail = {}) {
 export function saveSession(auth: AuthToken) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(TOKEN_KEY, auth.access_token);
+  if (auth.refresh_token) window.localStorage.setItem(REFRESH_TOKEN_KEY, auth.refresh_token);
   window.localStorage.setItem(USER_KEY, JSON.stringify(auth.user));
   window.sessionStorage.removeItem(SESSION_NOTICE_KEY);
   emitAuthChange();
@@ -26,6 +28,11 @@ export function saveSession(auth: AuthToken) {
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
   return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
 export function getSessionUser(): AuthUser | null {
@@ -50,6 +57,7 @@ export function getSessionUser(): AuthUser | null {
 export function clearSession(reason: SessionClearReason = "manual", message?: string) {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
   window.localStorage.removeItem(USER_KEY);
   if (reason === "expired" && message) {
     window.sessionStorage.setItem(SESSION_NOTICE_KEY, message);

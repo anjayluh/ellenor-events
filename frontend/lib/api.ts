@@ -1,4 +1,5 @@
-import { expireSession, getAccessToken } from "./session";
+import { expireSession, getAccessToken, getRefreshToken, saveSession } from "./session";
+import type { AuthToken } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
@@ -76,7 +77,54 @@ async function requestRaw(path: string, options: RequestInit = {}, token?: strin
   }
 }
 
-async function parseResponse<T>(response: Response, hadAuth: boolean): Promise<T> {
+type RefreshResult = "refreshed" | "invalid" | "unavailable" | "not_available";
+
+let refreshPromise: Promise<RefreshResult> | null = null;
+
+async function refreshAccessToken(): Promise<RefreshResult> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return "not_available";
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const response = await fetch(apiUrl("/auth/refresh"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        if (response.status === 401 || response.status === 400) {
+          expireSession("Your sign-in session has ended. Please sign in again.");
+          return "invalid";
+        }
+        if (!response.ok) return "unavailable";
+        const refreshed = await response.json() as AuthToken;
+        if (!refreshed.access_token || !refreshed.refresh_token) return "unavailable";
+        saveSession(refreshed);
+        return "refreshed";
+      } catch {
+        return "unavailable";
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+async function requestWithRefresh(path: string, options: RequestInit = {}, token?: string): Promise<{ response: Response; expireOnUnauthorized: boolean }> {
+  const accessToken = resolveAccessToken(path, token);
+  const response = await requestRaw(path, options, token);
+  if (response.status !== 401 || !accessToken || isPublicPath(path)) {
+    return { response, expireOnUnauthorized: true };
+  }
+  const refreshResult = await refreshAccessToken();
+  if (refreshResult === "refreshed") {
+    return { response: await requestRaw(path, options, getAccessToken() ?? undefined), expireOnUnauthorized: true };
+  }
+  return { response, expireOnUnauthorized: refreshResult !== "unavailable" };
+}
+
+async function parseResponse<T>(response: Response, hadAuth: boolean, expireOnUnauthorized = true): Promise<T> {
   if (!response.ok) {
     let message = response.status === 401 ? "Please sign in to continue." : `We could not complete that request (${response.status}).`;
     let detail: unknown = "";
@@ -87,7 +135,7 @@ async function parseResponse<T>(response: Response, hadAuth: boolean): Promise<T
     } catch {
       // Keep default message when the response is not JSON.
     }
-    if (response.status === 401 && hadAuth) {
+    if (response.status === 401 && hadAuth && expireOnUnauthorized) {
       const sessionMessage = "Your sign-in session has ended. Please sign in again.";
       expireSession(sessionMessage);
       throw new ApiError(response.status, sessionMessage, true);
@@ -100,62 +148,62 @@ async function parseResponse<T>(response: Response, hadAuth: boolean): Promise<T
 
 export async function apiGet<T>(path: string, token?: string): Promise<T> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, { cache: "no-store" }, token);
-  return parseResponse<T>(response, Boolean(accessToken));
+  const result = await requestWithRefresh(path, { cache: "no-store" }, token);
+  return parseResponse<T>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
 }
 
 export async function apiPost<TResponse, TPayload>(path: string, payload: TPayload, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, {
+  const result = await requestWithRefresh(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   }, token);
-  return parseResponse<TResponse>(response, Boolean(accessToken));
+  return parseResponse<TResponse>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
 }
 
 export async function apiPut<TResponse, TPayload>(path: string, payload: TPayload, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, {
+  const result = await requestWithRefresh(path, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   }, token);
-  return parseResponse<TResponse>(response, Boolean(accessToken));
+  return parseResponse<TResponse>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
 }
 
 export async function apiPatch<TResponse, TPayload>(path: string, payload: TPayload, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, {
+  const result = await requestWithRefresh(path, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   }, token);
-  return parseResponse<TResponse>(response, Boolean(accessToken));
+  return parseResponse<TResponse>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
 }
 
 export async function apiDelete<TResponse>(path: string, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, { method: "DELETE" }, token);
-  return parseResponse<TResponse>(response, Boolean(accessToken));
+  const result = await requestWithRefresh(path, { method: "DELETE" }, token);
+  return parseResponse<TResponse>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
 }
 
 export async function apiUpload<TResponse>(path: string, formData: FormData, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, {
+  const result = await requestWithRefresh(path, {
     method: "POST",
     body: formData
   }, token);
-  return parseResponse<TResponse>(response, Boolean(accessToken));
+  return parseResponse<TResponse>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
 }
 
 export async function apiDownload(path: string, token?: string): Promise<{ blob: Blob; filename: string | null }> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await requestRaw(path, { cache: "no-store" }, token);
-  if (!response.ok) {
-    await parseResponse<never>(response, Boolean(accessToken));
+  const result = await requestWithRefresh(path, { cache: "no-store" }, token);
+  if (!result.response.ok) {
+    await parseResponse<never>(result.response, Boolean(accessToken), result.expireOnUnauthorized);
   }
-  const disposition = response.headers.get("Content-Disposition");
+  const disposition = result.response.headers.get("Content-Disposition");
   const filename = disposition?.match(/filename="?([^";]+)"?/i)?.[1] ?? null;
-  return { blob: await response.blob(), filename };
+  return { blob: await result.response.blob(), filename };
 }
