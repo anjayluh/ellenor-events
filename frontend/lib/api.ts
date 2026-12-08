@@ -64,6 +64,18 @@ function resolveAccessToken(path: string, token?: string): string | null {
   return token ?? getAccessToken();
 }
 
+async function requestRaw(path: string, options: RequestInit = {}, token?: string): Promise<Response> {
+  const accessToken = resolveAccessToken(path, token);
+  const headers = new Headers(options.headers);
+  Object.entries(browserOriginHeader()).forEach(([key, value]) => headers.set(key, value));
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  try {
+    return await fetch(apiUrl(path), { ...options, headers });
+  } catch {
+    throw new ApiError(0, "Unable to connect. Check your internet connection and try again.");
+  }
+}
+
 async function parseResponse<T>(response: Response, hadAuth: boolean): Promise<T> {
   if (!response.ok) {
     let message = response.status === 401 ? "Please sign in to continue." : `We could not complete that request (${response.status}).`;
@@ -88,83 +100,58 @@ async function parseResponse<T>(response: Response, hadAuth: boolean): Promise<T
 
 export async function apiGet<T>(path: string, token?: string): Promise<T> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
-    headers: {
-      ...browserOriginHeader(),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
-    },
-    cache: "no-store"
-  });
+  const response = await requestRaw(path, { cache: "no-store" }, token);
   return parseResponse<T>(response, Boolean(accessToken));
 }
 
 export async function apiPost<TResponse, TPayload>(path: string, payload: TPayload, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
+  const response = await requestRaw(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...browserOriginHeader(),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
-  });
+  }, token);
   return parseResponse<TResponse>(response, Boolean(accessToken));
 }
 
 export async function apiPut<TResponse, TPayload>(path: string, payload: TPayload, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
+  const response = await requestRaw(path, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...browserOriginHeader(),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
-  });
+  }, token);
   return parseResponse<TResponse>(response, Boolean(accessToken));
 }
 
 export async function apiPatch<TResponse, TPayload>(path: string, payload: TPayload, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
+  const response = await requestRaw(path, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      ...browserOriginHeader(),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
-  });
+  }, token);
   return parseResponse<TResponse>(response, Boolean(accessToken));
 }
 
 export async function apiDelete<TResponse>(path: string, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
-    method: "DELETE",
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
-  });
+  const response = await requestRaw(path, { method: "DELETE" }, token);
   return parseResponse<TResponse>(response, Boolean(accessToken));
 }
 
 export async function apiUpload<TResponse>(path: string, formData: FormData, token?: string): Promise<TResponse> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
+  const response = await requestRaw(path, {
     method: "POST",
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     body: formData
-  });
+  }, token);
   return parseResponse<TResponse>(response, Boolean(accessToken));
 }
 
 export async function apiDownload(path: string, token?: string): Promise<{ blob: Blob; filename: string | null }> {
   const accessToken = resolveAccessToken(path, token);
-  const response = await fetch(apiUrl(path), {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-    cache: "no-store"
-  });
+  const response = await requestRaw(path, { cache: "no-store" }, token);
   if (!response.ok) {
     await parseResponse<never>(response, Boolean(accessToken));
   }

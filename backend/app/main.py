@@ -1,4 +1,7 @@
-from fastapi import FastAPI, status
+import logging
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -13,6 +16,53 @@ app = FastAPI(
     version="0.1.0",
     description="Multi-tenant event coordination API for weddings and introduction ceremonies.",
 )
+
+logger = logging.getLogger("ellenor_events.api")
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_exception_handler(request: Request, exc: RequestValidationError):
+    logger.info("Request validation failed: %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "detail": {
+                "code": "VALIDATION_ERROR",
+                "message": "Please check the highlighted fields and correct the information.",
+            },
+            "code": "VALIDATION_ERROR",
+        },
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_exception_handler(request: Request, exc: SQLAlchemyError):
+    logger.exception("Database request failed: %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "detail": {
+                "code": "DATABASE_ERROR",
+                "message": "Something went wrong while processing your request. Please try again.",
+            },
+            "code": "DATABASE_ERROR",
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unexpected_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled request failed: %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "detail": {
+                "code": "INTERNAL_ERROR",
+                "message": "Something went wrong while processing your request. Please try again.",
+            },
+            "code": "INTERNAL_ERROR",
+        },
+    )
 
 app.add_middleware(
     CORSMiddleware,
