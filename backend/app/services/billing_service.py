@@ -49,7 +49,8 @@ def resolve_owned_account(db: Session, current_user: CurrentUser, customer_accou
     if customer_account_id:
         require_account_owner(db, customer_account_id, current_user.id)
         return customer_account_id
-    account = get_or_create_primary_account_for_user(db, user)
+    with trusted_backend_write(db):
+        account = get_or_create_primary_account_for_user(db, user)
     return account.id
 
 

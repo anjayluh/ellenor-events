@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.api.dependencies import trusted_backend_write
 from app.models import (
     AccountEntitlement,
+    CustomerAccountMember,
     CustomerSubscription,
     EntitlementDefinition,
     MarketingAccessToken,
@@ -80,8 +81,10 @@ def test_authenticated_owner_can_start_checkout_and_server_controls_amount(clien
     assert payload["checkout_url"].startswith("https://payments.example.test/checkout/")
     transaction = db_session.query(PaymentTransaction).one()
     subscription = db_session.query(CustomerSubscription).one()
+    account_membership = db_session.query(CustomerAccountMember).filter_by(user_id=owner.id).one()
     assert transaction.status == "INITIATED"
     assert subscription.status == "INCOMPLETE"
+    assert subscription.customer_account_id == account_membership.customer_account_id
     assert subscription.package_plan_id == package.id
 
 
