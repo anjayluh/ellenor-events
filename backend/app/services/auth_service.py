@@ -317,6 +317,7 @@ def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[st
 
 
 def refresh_supabase_session(db: Session, refresh_token: str) -> tuple[dict, User, AuthUser]:
+    logger.info("auth_refresh_started")
     try:
         response = httpx.post(
             supabase_auth_url("token?grant_type=refresh_token"),
@@ -326,17 +327,21 @@ def refresh_supabase_session(db: Session, refresh_token: str) -> tuple[dict, Use
         )
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        logger.warning("auth_refresh_failed", extra={"reason": "provider_rejected"})
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Your sign-in session has ended. Please sign in again.") from exc
     except httpx.HTTPError as exc:
+        logger.warning("auth_refresh_failed", extra={"reason": "provider_unavailable"})
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable") from exc
 
     data = response.json()
     auth_user = data.get("user")
     if not isinstance(auth_user, dict) or not data.get("access_token") or not data.get("refresh_token"):
+        logger.error("auth_refresh_failed", extra={"reason": "incomplete_provider_response"})
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth refresh response was incomplete")
 
     local_user = upsert_public_user_from_supabase_auth(db, auth_user)
     ensure_user_can_authenticate(local_user)
+    logger.info("auth_refresh_succeeded")
     return data, local_user, serialize_supabase_auth_user(auth_user)
 
 
