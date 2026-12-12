@@ -1,10 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import { AuthNav } from "./AuthNav";
+import { SessionLifecycle } from "./SessionLifecycle";
 
 export function PortalShell({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="shell">
+      <SessionLifecycle />
       <header className="header">
         <div className="headerInner">
           <Link className="brand" href="/">

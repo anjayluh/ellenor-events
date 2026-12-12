@@ -46,6 +46,9 @@ const api = readFileSync(join(root, 'lib/api.ts'), 'utf8');
 assert.match(api, /Authorization/, 'API client should support bearer authorization');
 assert.match(api, /API_BASE_URL/, 'API client should use the configured API base URL');
 assert.match(api, /expireSession/, 'API client should expire local sessions when authenticated requests return 401');
+assert.match(api, /startSessionLifecycle/, 'API client should proactively refresh sessions in the background');
+assert.match(api, /REFRESH_LOCK_KEY/, 'API client should coordinate refresh-token rotation across tabs');
+assert.match(api, /recovery_triggered/, 'API client should record safe authentication recovery diagnostics');
 assert.match(api, /isPublicPath/, 'API client should not attach stale bearer tokens to public auth and invite endpoints');
 assert.match(api, /apiDelete/, 'API client should support resource deletion endpoints');
 
@@ -64,6 +67,8 @@ assert.match(session, /localStorage/, 'Session helpers should persist browser au
 assert.match(session, /clearActiveProjectId/, 'Logout should clear the selected event workspace');
 assert.match(session, /getAccessToken\(\)/, 'Session user lookup should require an access token');
 assert.match(session, /consumeSessionNotice/, 'Expired sessions should produce a user-facing notice');
+assert.match(session, /BroadcastChannel/, 'Session helpers should coordinate authentication changes across tabs');
+assert.match(session, /eecs_session_expires_at/, 'Session helpers should persist access-token expiry metadata');
 
 const activeProjectHook = readFileSync(join(root, 'lib/useActiveProject.ts'), 'utf8');
 assert.match(activeProjectHook, /eecs_active_project_id|getActiveProjectId/, 'Feature pages should use the active event workspace instead of the first project');

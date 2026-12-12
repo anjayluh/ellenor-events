@@ -1,4 +1,4 @@
-import { expireSession, getAccessToken, getRefreshToken, saveSession } from "./session";
+import { expireSession, getAccessToken, getRefreshToken, getSessionExpiresAt, logSessionDiagnostic, saveSession, subscribeToAuthChanges } from "./session";
 import type { AuthToken } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -80,31 +80,120 @@ async function requestRaw(path: string, options: RequestInit = {}, token?: strin
 type RefreshResult = "refreshed" | "invalid" | "unavailable" | "not_available";
 
 let refreshPromise: Promise<RefreshResult> | null = null;
+let lifecycleCleanup: (() => void) | null = null;
+const REFRESH_LOCK_KEY = "eecs_refresh_lock";
+const REFRESH_LOCK_TTL_MS = 15000;
+const REFRESH_WAIT_MS = 8000;
+const REFRESH_LEAD_SECONDS = 300;
 
-async function refreshAccessToken(): Promise<RefreshResult> {
+function tabId(): string {
+  if (typeof window === "undefined") return "server";
+  const key = "eecs_auth_tab_id";
+  const existing = window.sessionStorage.getItem(key);
+  if (existing) return existing;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  window.sessionStorage.setItem(key, id);
+  return id;
+}
+
+function sessionWasRotated(accessToken: string | null, refreshToken: string): boolean {
+  return getRefreshToken() !== refreshToken || (accessToken !== null && getAccessToken() !== accessToken);
+}
+
+function acquireRefreshLock(): boolean {
+  if (typeof window === "undefined") return true;
+  const now = Date.now();
+  const owner = tabId();
+  const current = window.localStorage.getItem(REFRESH_LOCK_KEY);
+  if (current) {
+    try {
+      const lock = JSON.parse(current) as { owner?: string; acquiredAt?: number };
+      if (lock.owner !== owner && typeof lock.acquiredAt === "number" && now - lock.acquiredAt < REFRESH_LOCK_TTL_MS) return false;
+    } catch {
+      // Replace an unreadable lock.
+    }
+  }
+  window.localStorage.setItem(REFRESH_LOCK_KEY, JSON.stringify({ owner, acquiredAt: now }));
+  try {
+    return (JSON.parse(window.localStorage.getItem(REFRESH_LOCK_KEY) ?? "{}").owner) === owner;
+  } catch {
+    return false;
+  }
+}
+
+function releaseRefreshLock() {
+  if (typeof window === "undefined") return;
+  try {
+    const lock = JSON.parse(window.localStorage.getItem(REFRESH_LOCK_KEY) ?? "{}") as { owner?: string };
+    if (lock.owner === tabId()) window.localStorage.removeItem(REFRESH_LOCK_KEY);
+  } catch {
+    window.localStorage.removeItem(REFRESH_LOCK_KEY);
+  }
+}
+
+async function waitForOtherTab(accessToken: string | null, refreshToken: string): Promise<RefreshResult> {
+  if (sessionWasRotated(accessToken, refreshToken)) return "refreshed";
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      unsubscribe();
+      resolve();
+    };
+    const unsubscribe = subscribeToAuthChanges(finish);
+    const timeout = window.setTimeout(finish, REFRESH_WAIT_MS);
+  });
+  return sessionWasRotated(accessToken, refreshToken) ? "refreshed" : "unavailable";
+}
+
+async function refreshAccessToken(expectedAccessToken = getAccessToken(), expectedRefreshToken = getRefreshToken()): Promise<RefreshResult> {
+  if (!expectedRefreshToken) return "not_available";
+  if (sessionWasRotated(expectedAccessToken, expectedRefreshToken)) return "refreshed";
+  if (!acquireRefreshLock()) {
+    logSessionDiagnostic("refresh_waiting", "another tab is refreshing the session");
+    return waitForOtherTab(expectedAccessToken, expectedRefreshToken);
+  }
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return "not_available";
+  if (!refreshToken) {
+    releaseRefreshLock();
+    return "not_available";
+  }
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
+        if (sessionWasRotated(expectedAccessToken, expectedRefreshToken)) return "refreshed";
+        logSessionDiagnostic("refresh_started");
         const response = await fetch(apiUrl("/auth/refresh"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: refreshToken })
         });
         if (response.status === 401 || response.status === 400) {
+          if (sessionWasRotated(expectedAccessToken, expectedRefreshToken)) return "refreshed";
+          logSessionDiagnostic("refresh_failed", "provider rejected the refresh token");
           expireSession("Your sign-in session has ended. Please sign in again.");
           return "invalid";
         }
-        if (!response.ok) return "unavailable";
+        if (!response.ok) {
+          logSessionDiagnostic("refresh_failed", "provider temporarily unavailable");
+          return "unavailable";
+        }
         const refreshed = await response.json() as AuthToken;
-        if (!refreshed.access_token || !refreshed.refresh_token) return "unavailable";
+        if (!refreshed.access_token || !refreshed.refresh_token) {
+          logSessionDiagnostic("refresh_failed", "provider returned an incomplete session");
+          return "unavailable";
+        }
         saveSession(refreshed);
+        logSessionDiagnostic("refresh_succeeded");
         return "refreshed";
       } catch {
+        logSessionDiagnostic("refresh_failed", "network or parsing error");
         return "unavailable";
       } finally {
         refreshPromise = null;
+        releaseRefreshLock();
       }
     })();
   }
@@ -113,15 +202,54 @@ async function refreshAccessToken(): Promise<RefreshResult> {
 
 async function requestWithRefresh(path: string, options: RequestInit = {}, token?: string): Promise<{ response: Response; expireOnUnauthorized: boolean }> {
   const accessToken = resolveAccessToken(path, token);
+  const refreshToken = getRefreshToken();
   const response = await requestRaw(path, options, token);
   if (response.status !== 401 || !accessToken || isPublicPath(path)) {
     return { response, expireOnUnauthorized: true };
   }
-  const refreshResult = await refreshAccessToken();
+  logSessionDiagnostic("recovery_triggered", "authenticated request returned 401");
+  const refreshResult = await refreshAccessToken(accessToken, refreshToken);
   if (refreshResult === "refreshed") {
     return { response: await requestRaw(path, options, getAccessToken() ?? undefined), expireOnUnauthorized: true };
   }
   return { response, expireOnUnauthorized: refreshResult !== "unavailable" };
+}
+
+export function startSessionLifecycle(): () => void {
+  if (typeof window === "undefined" || lifecycleCleanup) return lifecycleCleanup ?? (() => undefined);
+
+  const refreshIfNeeded = (trigger: string) => {
+    const refreshToken = getRefreshToken();
+    const expiresAt = getSessionExpiresAt();
+    if (!refreshToken || !expiresAt) return;
+    const secondsRemaining = expiresAt - Math.floor(Date.now() / 1000);
+    if (secondsRemaining > REFRESH_LEAD_SECONDS) return;
+    logSessionDiagnostic("access_token_nearing_expiry", trigger);
+    void refreshAccessToken().then((result) => {
+      if (result === "invalid") logSessionDiagnostic("session_invalidated", "refresh token is no longer valid");
+    });
+  };
+
+  if (getAccessToken() || getRefreshToken()) logSessionDiagnostic("session_restored");
+  const interval = window.setInterval(() => refreshIfNeeded("background timer"), 60000);
+  const onVisibilityChange = () => {
+    if (document.visibilityState === "visible") refreshIfNeeded("tab became visible");
+  };
+  const onPageShow = () => refreshIfNeeded("page restored");
+  const onOnline = () => refreshIfNeeded("network restored");
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pageshow", onPageShow);
+  window.addEventListener("online", onOnline);
+  refreshIfNeeded("initial session check");
+
+  lifecycleCleanup = () => {
+    window.clearInterval(interval);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.removeEventListener("pageshow", onPageShow);
+    window.removeEventListener("online", onOnline);
+    lifecycleCleanup = null;
+  };
+  return lifecycleCleanup;
 }
 
 async function parseResponse<T>(response: Response, hadAuth: boolean, expireOnUnauthorized = true): Promise<T> {
