@@ -88,6 +88,22 @@ def test_authenticated_owner_can_start_checkout_and_server_controls_amount(clien
     assert subscription.package_plan_id == package.id
 
 
+def test_repeated_checkout_reuses_pending_payment(client, db_session: Session):
+    owner = create_user(db_session, name="Owner")
+    _package, price = seed_billing_catalog(db_session)
+    db_session.commit()
+
+    first = client.post("/billing/checkout", headers=auth_headers(owner), json={"package_price_id": str(price.id)})
+    second = client.post("/billing/checkout", headers=auth_headers(owner), json={"package_price_id": str(price.id)})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["subscription_id"] == first.json()["subscription_id"]
+    assert second.json()["transaction_id"] == first.json()["transaction_id"]
+    assert db_session.query(CustomerSubscription).count() == 1
+    assert db_session.query(PaymentTransaction).count() == 1
+
+
 def test_checkout_cannot_target_another_customer_account(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     outsider = create_user(db_session, name="Outsider")

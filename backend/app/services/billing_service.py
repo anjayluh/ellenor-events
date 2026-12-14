@@ -85,6 +85,21 @@ def create_checkout(
     account_id = resolve_owned_account(db, current_user, customer_account_id)
     price, package = get_price_with_package_or_404(db, package_price_id)
     validate_checkout_price(price, package)
+    pending_transaction = (
+        db.query(PaymentTransaction)
+        .filter(
+            PaymentTransaction.customer_account_id == account_id,
+            PaymentTransaction.package_price_id == price.id,
+            PaymentTransaction.status.in_(["INITIATED", "PENDING"]),
+        )
+        .order_by(PaymentTransaction.created_at.desc())
+        .with_for_update()
+        .first()
+    )
+    if pending_transaction and pending_transaction.subscription_id:
+        pending_subscription = db.query(CustomerSubscription).filter(CustomerSubscription.id == pending_transaction.subscription_id).first()
+        if pending_subscription:
+            return pending_subscription, pending_transaction
     with trusted_backend_write(db):
         subscription = CustomerSubscription(
             customer_account_id=account_id,

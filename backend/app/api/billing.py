@@ -1,4 +1,5 @@
 import hmac
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, HTTPException, status
@@ -38,6 +39,7 @@ from app.services.payment_provider import get_payment_provider
 from app.services.subscription_service import create_due_subscription_reminders, expire_due_subscriptions, subscription_lifecycle_status
 
 router = APIRouter()
+logger = logging.getLogger("ellenor_events.billing")
 
 
 def serialize_payment(transaction: PaymentTransaction) -> PaymentTransactionRead:
@@ -89,8 +91,17 @@ def serialize_subscription(subscription: CustomerSubscription, db: Session) -> C
 
 
 @router.post("/checkout", response_model=CheckoutRead)
-def start_checkout(payload: CheckoutCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    subscription, transaction = create_checkout(db, current_user=current_user, package_price_id=payload.package_price_id, customer_account_id=payload.customer_account_id)
+def start_checkout(request: Request, payload: CheckoutCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    request_id = getattr(request.state, "request_id", "unknown")
+    logger.info("billing_checkout_started request_id=%s package_price_id=%s", request_id, payload.package_price_id)
+    try:
+        subscription, transaction = create_checkout(db, current_user=current_user, package_price_id=payload.package_price_id, customer_account_id=payload.customer_account_id)
+    except HTTPException as exc:
+        logger.warning("billing_checkout_failed request_id=%s status=%s detail=%s", request_id, exc.status_code, exc.detail)
+        raise
+    except Exception:
+        logger.exception("billing_checkout_failed request_id=%s", request_id)
+        raise
     db.commit()
     db.refresh(subscription)
     db.refresh(transaction)

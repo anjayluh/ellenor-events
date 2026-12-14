@@ -43,6 +43,18 @@ function userFacingMessage(status: number, detail: unknown): string {
   if (normalized.includes("password reset emails are temporarily unavailable")) {
     return "Password reset emails are temporarily unavailable. Please try again in a few minutes. If the email still does not arrive, contact Ellenor Events support.";
   }
+  if (normalized.includes("checkout is not configured") || normalized.includes("payment service is not configured")) {
+    return "Checkout is not available yet because payment service setup is incomplete. Your account has not been charged. Please contact Ellenor Events support.";
+  }
+  if (normalized.includes("checkout is unavailable") || normalized.includes("payment service is temporarily unavailable")) {
+    return "We could not start checkout because the payment service is temporarily unavailable. Your account has not been charged. Please try again later.";
+  }
+  if (normalized.includes("rejected checkout creation") || normalized.includes("rejected the request")) {
+    return "We could not start checkout because the payment service rejected the request. Your account has not been charged. Please try again later.";
+  }
+  if (normalized.includes("payment is already in progress")) {
+    return "A payment is already in progress for this package. Return to Billing to resume it or wait for confirmation before trying again.";
+  }
   if (normalized.includes("not confirmed") || normalized.includes("email address is not confirmed") || normalized.includes("confirm the email")) {
     return "Your account is not confirmed yet. Check the email address you signed up with for the confirmation link, then return here to sign in.";
   }
