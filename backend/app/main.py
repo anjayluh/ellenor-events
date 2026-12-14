@@ -131,7 +131,7 @@ def readiness_check():
             database_error = "database_configuration_invalid"
 
     supabase_auth_configured = settings.uses_remote_supabase_auth
-    ready = database_connected and supabase_auth_configured
+    ready = database_connected and supabase_auth_configured and not config_errors
     payload = {
         "status": "ok" if ready else "degraded",
         "service": "eecs-api",
