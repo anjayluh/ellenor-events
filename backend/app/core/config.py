@@ -208,6 +208,11 @@ class Settings(BaseSettings):
             errors.append("subscription maintenance secret is missing")
         if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
             errors.append("payment provider is unsupported")
+        if self.is_production and self.payment_provider == "flutterwave":
+            if not self.flutterwave_secret_key:
+                errors.append("flutterwave_secret_key_missing")
+            if not self.flutterwave_webhook_secret:
+                errors.append("flutterwave_webhook_secret_missing")
         if self.is_production and self.payment_provider == "morzepay":
             if not self.morzepay_api_key:
                 errors.append("Morzepay API key is missing")
@@ -258,6 +263,11 @@ class Settings(BaseSettings):
             errors.append("cron_secret_missing")
         if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
             errors.append("payment_provider_unsupported")
+        if self.is_production and self.payment_provider == "flutterwave":
+            if not self.flutterwave_secret_key:
+                errors.append("flutterwave_secret_key_missing")
+            if not self.flutterwave_webhook_secret:
+                errors.append("flutterwave_webhook_secret_missing")
         if self.is_production and self.payment_provider == "morzepay":
             if not self.morzepay_api_key:
                 errors.append("morzepay_api_key_missing")

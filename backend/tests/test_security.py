@@ -152,6 +152,21 @@ def test_remote_supabase_auth_accepts_public_deployment_aliases():
     assert settings.uses_remote_supabase_auth is True
 
 
+def test_production_flutterwave_requires_server_credentials():
+    from app.core.config import Settings
+
+    settings = Settings(
+        _env_file=None,
+        environment="production",
+        payment_provider="flutterwave",
+        flutterwave_secret_key=None,
+        flutterwave_webhook_secret=None,
+    )
+
+    assert "flutterwave_secret_key_missing" in settings.deployment_config_errors
+    assert "flutterwave_webhook_secret_missing" in settings.deployment_config_errors
+
+
 def test_production_frontend_url_cannot_point_to_localhost():
     from app.core.config import Settings
 
