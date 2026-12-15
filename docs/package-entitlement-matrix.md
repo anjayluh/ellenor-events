@@ -30,16 +30,16 @@ not define limits.
 
 ## Current gap register
 
-1. The package catalogue contains the intended limits, but the Starter grant
-   set and the later phase-3 grant set are not perfectly aligned for every
-   boolean feature. This should be resolved by a reviewed catalog/migration
-   change, not by hard-coding a frontend exception.
-2. The current payment return page reads the billing overview but does not yet
-   reconcile a returned provider reference or explain verification progress.
-3. Account currently shows profile/session details and account closure, but
-   subscription and payment history are easier to find from Billing than from
-   the profile page. The subscription summary should be surfaced in Account as
-   a direct link/summary.
+1. Some boolean grants are catalog metadata rather than independent route
+   gates. For example, vendor creation is enforced by the authoritative
+   `vendors_per_event` capacity grant and project permissions; the public
+   Starter catalogue therefore shows vendor capacity without claiming a
+   separate `vendor_management` feature label. This is intentional until the
+   commercial feature-gating policy is approved.
+2. A real external payment remains unverified in this increment because
+   Production is still correctly configured for Flutterwave without its
+   server-only credentials. The Morzepay Preview setup is available for QA,
+   but no new sandbox payment is claimed here.
 
 ## Test evidence
 
