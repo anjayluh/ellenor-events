@@ -88,7 +88,7 @@ Top-level rewrites route backend API paths to the `backend` service and all othe
 | `MORZEPAY_API_KEY` | Production, Preview | Required only when `PAYMENT_PROVIDER=morzepay`; keep the `mp_test_` or `mp_live_` key server-only. |
 | `MORZEPAY_WEBHOOK_SECRET` | Production, Preview | Required only when `PAYMENT_PROVIDER=morzepay`; keep the `whsec_` signing secret server-only. |
 | `MORZEPAY_BASE_URL` | Production, Preview | Keep `https://morzepay.com/v1` unless Morzepay provides a different documented environment URL. |
-| `BILLING_CHECKOUT_REDIRECT_URL` | Production, Preview | Frontend return URL after provider checkout, for example `<FRONTEND_URL>/billing`. |
+| `BILLING_CHECKOUT_REDIRECT_URL` | Production, Preview | Safe fallback frontend return URL after provider checkout, for example `<FRONTEND_URL>/billing`. The backend prefers the validated `X-Ellenor-Frontend-Origin` sent by the same-origin frontend, so an allowed preview/local session returns to its own origin. |
 | `NEXT_PUBLIC_API_BASE_URL` | Usually unset | Leave unset for Vercel Services same-origin routing. Set only if intentionally calling a separate backend origin. |
 
 Do not add `.env.local`, `backend/.env`, or any local secret files to Git.

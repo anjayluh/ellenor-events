@@ -3,12 +3,20 @@ from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
 import time
+from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 from uuid import UUID
 
 import httpx
 from fastapi import HTTPException, status
 
 from app.core.config import settings
+
+
+def checkout_return_url(base_url: str, *, provider: str, provider_reference: str) -> str:
+    parts = urlsplit(base_url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    query.update({"provider": provider, "reference": provider_reference})
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
 
 
 def parse_amount_minor(value) -> int | None:
@@ -85,7 +93,7 @@ class FlutterwaveProvider(PaymentProvider):
             "tx_ref": provider_reference,
             "amount": amount_minor,
             "currency": currency,
-            "redirect_url": redirect_url,
+            "redirect_url": checkout_return_url(redirect_url, provider=self.name, provider_reference=provider_reference),
             "customer": {"email": customer_email or "customer@ellenor.events"},
             "customizations": {"title": "Ellenor Events subscription"},
             "meta": {"transaction_id": str(transaction_id), **metadata},
@@ -249,7 +257,7 @@ class MorzepayProvider(PaymentProvider):
             "title": "Ellenor Events subscription",
             "line_items": [{"description": "Ellenor Events subscription", "quantity": 1, "unit_amount": amount_minor}],
             "reference": provider_reference,
-            "success_url": f"{redirect_url}?provider=morzepay&reference={provider_reference}",
+            "success_url": checkout_return_url(redirect_url, provider=self.name, provider_reference=provider_reference),
             "cancel_url": redirect_url,
             "metadata": {"transaction_id": str(transaction_id), **metadata},
         }

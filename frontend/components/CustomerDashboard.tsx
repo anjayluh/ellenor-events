@@ -175,6 +175,18 @@ export function CustomerDashboard() {
         </article>
       </section>
 
+      {subscription?.status === "ACTIVE" && data?.projects.length === 0 ? (
+        <section className="panel onboardingPanel" id="create-event">
+          <p className="eyebrow">A gentle first step</p>
+          <h2>Your package is active. Let’s begin with your event.</h2>
+          <p>Create the event workspace that will hold your guests, vendors, budget, timeline, and planning team.</p>
+          <div className="buttonRow compactButtons">
+            <a className="primaryButton" href="#events">Create your first event</a>
+            <Link className="ghostButton" href="/billing">Review your package</Link>
+          </div>
+        </section>
+      ) : null}
+
       <section className="grid twoColumns" id="events">
         <article className="panel actionPanel">
           <div className="sectionHeader">
