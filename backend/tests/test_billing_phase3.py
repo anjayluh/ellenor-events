@@ -227,6 +227,14 @@ def test_successful_payment_webhook_activates_subscription_and_entitlements(clie
     assert len(paid_entitlements) == 1
     assert paid_entitlements[0].quantity == 1
     assert active_entitlements(db_session, project.customer_account_id, "events")[0].metadata_json["source"] == "PAID"
+    status_response = client.get(
+        "/billing/checkout/status",
+        params={"provider": "mock", "reference": checkout["provider_reference"]},
+        headers=auth_headers(owner),
+    )
+    assert status_response.status_code == 200
+    assert status_response.json()["verified"] is True
+    assert status_response.json()["payment_status"] == "SUCCESSFUL"
 
 
 def test_failed_and_pending_payment_do_not_activate_paid_access(client, db_session: Session):
