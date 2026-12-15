@@ -104,6 +104,58 @@ def test_repeated_checkout_reuses_pending_payment(client, db_session: Session):
     assert db_session.query(PaymentTransaction).count() == 1
 
 
+def test_checkout_uses_validated_frontend_origin_for_provider_return(client, db_session: Session, monkeypatch):
+    owner = create_user(db_session, name="Owner")
+    _package, price = seed_billing_catalog(db_session)
+    db_session.commit()
+
+    captured: dict = {}
+
+    def fake_create_checkout_session(self, **kwargs):
+        captured.update(kwargs)
+        from app.services.payment_provider import CheckoutSession
+
+        return CheckoutSession(
+            checkout_url="https://payments.example.test/checkout/reference",
+            provider_reference=kwargs["provider_reference"],
+            provider_payload={},
+        )
+
+    monkeypatch.setattr("app.services.payment_provider.MockPaymentProvider.create_checkout_session", fake_create_checkout_session)
+    response = client.post(
+        "/billing/checkout",
+        headers={**auth_headers(owner), "X-Ellenor-Frontend-Origin": settings.frontend_url},
+        json={"package_price_id": str(price.id)},
+    )
+
+    assert response.status_code == 200
+    assert captured["redirect_url"] == f"{settings.frontend_url.rstrip('/')}/billing"
+
+
+def test_checkout_status_is_scoped_to_authenticated_account(client, db_session: Session):
+    owner = create_user(db_session, name="Owner")
+    outsider = create_user(db_session, name="Outsider")
+    _package, price = seed_billing_catalog(db_session)
+    db_session.commit()
+    checkout = client.post("/billing/checkout", headers=auth_headers(owner), json={"package_price_id": str(price.id)}).json()
+
+    own = client.get(
+        "/billing/checkout/status",
+        params={"provider": "mock", "reference": checkout["provider_reference"]},
+        headers=auth_headers(owner),
+    )
+    other = client.get(
+        "/billing/checkout/status",
+        params={"provider": "mock", "reference": checkout["provider_reference"]},
+        headers=auth_headers(outsider),
+    )
+
+    assert own.status_code == 200
+    assert own.json()["verified"] is False
+    assert own.json()["payment_status"] == "INITIATED"
+    assert other.status_code == 404
+
+
 def test_checkout_cannot_target_another_customer_account(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     outsider = create_user(db_session, name="Outsider")

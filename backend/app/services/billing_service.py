@@ -81,6 +81,7 @@ def create_checkout(
     package_price_id: UUID,
     customer_account_id: UUID | None = None,
     provider: PaymentProvider | None = None,
+    redirect_url: str | None = None,
 ) -> tuple[CustomerSubscription, PaymentTransaction]:
     account_id = resolve_owned_account(db, current_user, customer_account_id)
     price, package = get_price_with_package_or_404(db, package_price_id)
@@ -136,7 +137,7 @@ def create_checkout(
         amount_minor=transaction.amount_minor,
         currency=transaction.currency,
         customer_email=current_user.email,
-        redirect_url=settings.checkout_redirect_url,
+        redirect_url=redirect_url or settings.checkout_redirect_url,
         metadata={"subscription_id": str(subscription.id), "customer_account_id": str(account_id)},
     )
     with trusted_backend_write(db):
@@ -154,6 +155,7 @@ def create_renewal_checkout(
     subscription_id: UUID,
     package_price_id: UUID,
     provider: PaymentProvider | None = None,
+    redirect_url: str | None = None,
 ) -> tuple[CustomerSubscription, PaymentTransaction]:
     subscription = db.query(CustomerSubscription).filter(CustomerSubscription.id == subscription_id).with_for_update().first()
     if not subscription:
@@ -198,7 +200,7 @@ def create_renewal_checkout(
         amount_minor=transaction.amount_minor,
         currency=transaction.currency,
         customer_email=current_user.email,
-        redirect_url=settings.checkout_redirect_url,
+        redirect_url=redirect_url or settings.checkout_redirect_url,
         metadata={"subscription_id": str(subscription.id), "customer_account_id": str(subscription.customer_account_id), "renewal": True},
     )
     with trusted_backend_write(db):

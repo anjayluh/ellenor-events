@@ -16,6 +16,7 @@ from app.schemas.billing import (
     BillingOverview,
     CheckoutCreate,
     CheckoutRead,
+    CheckoutStatusRead,
     CustomerSubscriptionRead,
     FlutterwaveWebhookRead,
     MarketingAccessTokenRedeem,
@@ -95,7 +96,18 @@ def start_checkout(request: Request, payload: CheckoutCreate, current_user: Curr
     request_id = getattr(request.state, "request_id", "unknown")
     logger.info("billing_checkout_started request_id=%s package_price_id=%s", request_id, payload.package_price_id)
     try:
-        subscription, transaction = create_checkout(db, current_user=current_user, package_price_id=payload.package_price_id, customer_account_id=payload.customer_account_id)
+        redirect_url = settings.auth_redirect_url(
+            "/billing",
+            request.headers.get("X-Ellenor-Frontend-Origin"),
+            fallback_url=settings.checkout_redirect_url,
+        )
+        subscription, transaction = create_checkout(
+            db,
+            current_user=current_user,
+            package_price_id=payload.package_price_id,
+            customer_account_id=payload.customer_account_id,
+            redirect_url=redirect_url,
+        )
     except HTTPException as exc:
         logger.warning("billing_checkout_failed request_id=%s status=%s detail=%s", request_id, exc.status_code, exc.detail)
         raise
@@ -121,12 +133,18 @@ def start_checkout(request: Request, payload: CheckoutCreate, current_user: Curr
 
 
 @router.post("/subscription/renew", response_model=CheckoutRead)
-def start_renewal(payload: RenewalCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+def start_renewal(request: Request, payload: RenewalCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    redirect_url = settings.auth_redirect_url(
+        "/billing",
+        request.headers.get("X-Ellenor-Frontend-Origin"),
+        fallback_url=settings.checkout_redirect_url,
+    )
     subscription, transaction = create_renewal_checkout(
         db,
         current_user=current_user,
         subscription_id=payload.subscription_id,
         package_price_id=payload.package_price_id,
+        redirect_url=redirect_url,
     )
     db.commit()
     db.refresh(subscription)
@@ -143,6 +161,52 @@ def start_renewal(payload: RenewalCreate, current_user: CurrentUser = Depends(ge
         provider_reference=transaction.provider_reference,
         checkout_url=transaction.checkout_url or "",
         status=transaction.status,
+    )
+
+
+@router.get("/checkout/status", response_model=CheckoutStatusRead)
+def get_checkout_status(
+    provider: str,
+    reference: str,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    account_ids = [account.id for account, _membership in list_user_account_memberships(db, current_user.id)]
+    transaction = (
+        db.query(PaymentTransaction)
+        .filter(
+            PaymentTransaction.customer_account_id.in_(account_ids),
+            PaymentTransaction.provider == provider.lower(),
+            PaymentTransaction.provider_reference == reference,
+        )
+        .first()
+    )
+    if not transaction:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Checkout was not found for this account")
+    subscription = (
+        db.query(CustomerSubscription)
+        .filter(CustomerSubscription.id == transaction.subscription_id)
+        .first()
+        if transaction.subscription_id
+        else None
+    )
+    verified = transaction.status == "SUCCESSFUL" and bool(transaction.provider_transaction_id) and bool(subscription and subscription.status == "ACTIVE")
+    if verified:
+        message = "Payment confirmed. Your Ellenor Events access is active."
+    elif transaction.status in {"FAILED", "CANCELLED", "REFUNDED"}:
+        message = "The payment was not completed. Your account has not received paid access."
+    else:
+        message = "Payment is still being verified. Your package will activate after the provider confirms it."
+    return CheckoutStatusRead(
+        transaction_id=transaction.id,
+        subscription_id=transaction.subscription_id,
+        provider=transaction.provider,
+        provider_reference=transaction.provider_reference,
+        payment_status=transaction.status,
+        subscription_status=subscription.status if subscription else None,
+        lifecycle_status=subscription_lifecycle_status(subscription) if subscription else None,
+        verified=verified,
+        message=message,
     )
 
 

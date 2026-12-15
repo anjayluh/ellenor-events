@@ -28,6 +28,18 @@ class CheckoutRead(BaseModel):
     status: str
 
 
+class CheckoutStatusRead(BaseModel):
+    transaction_id: UUID
+    subscription_id: UUID | None = None
+    provider: str
+    provider_reference: str
+    payment_status: str
+    subscription_status: str | None = None
+    lifecycle_status: str | None = None
+    verified: bool
+    message: str
+
+
 class PaymentTransactionRead(BaseModel):
     id: UUID
     customer_account_id: UUID
