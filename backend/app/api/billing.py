@@ -65,6 +65,7 @@ def subscription_entitlement_summary(db: Session, subscription: CustomerSubscrip
 
 def serialize_subscription(subscription: CustomerSubscription, db: Session) -> CustomerSubscriptionRead:
     package = db.query(PackagePlan).filter(PackagePlan.id == subscription.package_plan_id).first()
+    lifecycle_status = subscription_lifecycle_status(subscription)
     return CustomerSubscriptionRead(
         id=subscription.id,
         customer_account_id=subscription.customer_account_id,
@@ -87,7 +88,7 @@ def serialize_subscription(subscription: CustomerSubscription, db: Session) -> C
         created_at=subscription.created_at,
         updated_at=subscription.updated_at,
         lifecycle_status=subscription_lifecycle_status(subscription),
-        next_renewal_at=subscription.current_period_end if subscription.status == "ACTIVE" else None,
+        next_renewal_at=subscription.current_period_end if lifecycle_status in {"ACTIVE", "EXPIRING_SOON"} else None,
     )
 
 

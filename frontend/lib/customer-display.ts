@@ -106,6 +106,15 @@ export function sortEntitlementKeys<T extends { key?: string; entitlement_key?: 
   });
 }
 
+export function subscriptionLifecycleStatus(subscription: Pick<CustomerSubscription, "status" | "lifecycle_status">) {
+  return subscription.lifecycle_status ?? subscription.status;
+}
+
+export function subscriptionIsWriteActive(subscription: Pick<CustomerSubscription, "status" | "lifecycle_status">) {
+  const lifecycle = subscriptionLifecycleStatus(subscription);
+  return lifecycle === "ACTIVE" || lifecycle === "EXPIRING_SOON";
+}
+
 export function activeSubscription(subscriptions: CustomerSubscription[]) {
-  return subscriptions.find((subscription) => subscription.status === "ACTIVE") ?? subscriptions[0] ?? null;
+  return subscriptions.find((subscription) => subscriptionIsWriteActive(subscription)) ?? subscriptions[0] ?? null;
 }

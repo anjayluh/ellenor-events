@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, apiGet } from "../lib/api";
 import { setActiveProjectId } from "../lib/active-project";
-import { activeSubscription, customerStatusLabel, entitlementName, entitlementQuantity, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys } from "../lib/customer-display";
+import { activeSubscription, customerStatusLabel, entitlementName, entitlementQuantity, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys, subscriptionIsWriteActive, subscriptionLifecycleStatus } from "../lib/customer-display";
 import { cacheProjects } from "../lib/project-cache";
 import { getAccessToken, getSessionUser, subscribeToAuthChanges } from "../lib/session";
 import type { AccountEntitlement, BillingOverview, CustomerAccountOverview, CustomerSubscription, Project } from "../lib/types";
@@ -31,8 +31,9 @@ function visibleEntitlements(entitlements: AccountEntitlement[]) {
 
 function subscriptionTone(subscription: CustomerSubscription | null) {
   if (!subscription) return "attention";
-  if (subscription.status === "ACTIVE") return "success";
-  if (["INCOMPLETE", "PAST_DUE", "FAILED"].includes(subscription.status)) return "attention";
+  const lifecycle = subscriptionLifecycleStatus(subscription);
+  if (lifecycle === "ACTIVE" || lifecycle === "EXPIRING_SOON") return "success";
+  if (["INCOMPLETE", "PAST_DUE", "FAILED"].includes(lifecycle)) return "attention";
   return "muted";
 }
 
@@ -130,7 +131,7 @@ export function CustomerDashboard() {
           </p>
         </div>
         <div className={`summaryPill ${tone}`}>
-          <span>{subscription?.status === "ACTIVE" ? "Active package" : "Access state"}</span>
+          <span>{subscription && subscriptionIsWriteActive(subscription) ? "Active package" : "Access state"}</span>
           <strong>{subscription?.package_name ?? "No active package"}</strong>
         </div>
       </section>
@@ -141,17 +142,17 @@ export function CustomerDashboard() {
           <h2>{subscription?.package_name ?? "No active package yet"}</h2>
           {subscription ? (
             <>
-              <p className="statusLine">Status: <strong>{customerStatusLabel(subscription.status)}</strong></p>
+              <p className="statusLine">Status: <strong>{customerStatusLabel(subscriptionLifecycleStatus(subscription))}</strong></p>
               <p>{formatAmount(subscription.amount_minor, subscription.currency)} / {formatBillingInterval(subscription.billing_interval)}</p>
               <p>{subscription.current_period_end ? `Renews or expires on ${formatDate(subscription.current_period_end)}` : "Access period is not set yet."}</p>
-              {subscription.status !== "ACTIVE" ? <p className="helperText">Your event data is preserved. Choose an active package when you are ready to continue planning.</p> : null}
+              {!subscriptionIsWriteActive(subscription) ? <p className="helperText">Your event data is preserved. Choose an active package when you are ready to continue planning.</p> : null}
             </>
           ) : (
             <p className="helperText">Choose an Ellenor Events package to activate event creation and planning access.</p>
           )}
           <div className="buttonRow compactButtons">
             <Link className="ghostButton" href="/billing">View billing</Link>
-            {subscription?.status !== "ACTIVE" ? <Link className="primaryButton" href="/packages">View packages</Link> : null}
+            {!subscription || !subscriptionIsWriteActive(subscription) ? <Link className="primaryButton" href="/packages">View packages</Link> : null}
           </div>
         </article>
 
@@ -175,7 +176,7 @@ export function CustomerDashboard() {
         </article>
       </section>
 
-      {subscription?.status === "ACTIVE" && data?.projects.length === 0 ? (
+      {subscription && subscriptionIsWriteActive(subscription) && data?.projects.length === 0 ? (
         <section className="panel onboardingPanel" id="create-event">
           <p className="eyebrow">A gentle first step</p>
           <h2>Your package is active. Let’s begin with your event.</h2>

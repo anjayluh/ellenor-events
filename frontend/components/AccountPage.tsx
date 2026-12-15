@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiDelete } from "../lib/api";
 import { apiGet } from "../lib/api";
-import { activeSubscription, customerStatusLabel, formatAmount, formatBillingInterval, formatDate } from "../lib/customer-display";
+import { activeSubscription, customerStatusLabel, formatAmount, formatBillingInterval, formatDate, subscriptionLifecycleStatus } from "../lib/customer-display";
 import { clearSession, getSessionUser } from "../lib/session";
 import type { AuthMessage, AuthUser, BillingOverview } from "../lib/types";
 import { StateBlock } from "./StateBlock";
@@ -59,7 +59,7 @@ export function AccountPage() {
         </div>
         {activeSubscription(billing?.subscriptions ?? []) ? (
           <>
-            <p className="statusLine">{customerStatusLabel(activeSubscription(billing?.subscriptions ?? [])?.status ?? "PENDING")}</p>
+            <p className="statusLine">{customerStatusLabel(subscriptionLifecycleStatus(activeSubscription(billing?.subscriptions ?? []) ?? { status: "PENDING" }))}</p>
             <p>{formatAmount(activeSubscription(billing?.subscriptions ?? [])?.amount_minor ?? 0, activeSubscription(billing?.subscriptions ?? [])?.currency ?? "UGX")} / {formatBillingInterval(activeSubscription(billing?.subscriptions ?? [])?.billing_interval ?? "MONTHLY")}</p>
             <p className="helperText">{formatDate(activeSubscription(billing?.subscriptions ?? [])?.current_period_end)} is the current renewal or expiry date.</p>
           </>

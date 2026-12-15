@@ -5,6 +5,7 @@ import pytest
 from app.core.config import settings
 from app.models import AccountEntitlement, CustomerSubscription, PaymentTransaction, SubscriptionReminder
 from app.services.subscription_service import add_calendar_months, create_due_subscription_reminders, expire_due_subscriptions, subscription_lifecycle_status
+from app.api.billing import serialize_subscription
 
 from conftest import auth_headers, create_project_with_member, create_user
 from test_billing_phase3 import seed_billing_catalog
@@ -24,6 +25,31 @@ def test_lifecycle_status_distinguishes_expiring_and_expired(db_session):
     assert subscription_lifecycle_status(subscription, now=now) == "EXPIRING_SOON"
     subscription.current_period_end = now - timedelta(minutes=1)
     assert subscription_lifecycle_status(subscription, now=now) == "EXPIRED"
+
+
+def test_billing_serialization_uses_expired_lifecycle_for_renewal_state(db_session):
+    owner = create_user(db_session, name="Expired Billing Owner")
+    project = create_project_with_member(db_session, owner)
+    package, price = seed_billing_catalog(db_session)
+    subscription = CustomerSubscription(
+        customer_account_id=project.customer_account_id,
+        package_plan_id=package.id,
+        package_price_id=price.id,
+        status="ACTIVE",
+        access_source="PAID",
+        currency="UGX",
+        amount_minor=30000,
+        billing_interval="MONTHLY",
+        current_period_end=datetime.now(timezone.utc) - timedelta(minutes=1),
+    )
+    db_session.add(subscription)
+    db_session.flush()
+
+    serialized = serialize_subscription(subscription, db_session)
+
+    assert serialized.status == "ACTIVE"
+    assert serialized.lifecycle_status == "EXPIRED"
+    assert serialized.next_renewal_at is None
 
 
 def test_expiry_revokes_paid_entitlements_idempotently(db_session):

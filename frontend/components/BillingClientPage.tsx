@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiGet } from "../lib/api";
-import { activeSubscription, customerStatusLabel, entitlementName, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys, subscriptionEntitlementQuantity } from "../lib/customer-display";
+import { activeSubscription, customerStatusLabel, entitlementName, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys, subscriptionEntitlementQuantity, subscriptionIsWriteActive, subscriptionLifecycleStatus } from "../lib/customer-display";
 import type { BillingOverview, CheckoutStatus } from "../lib/types";
 import { StateBlock } from "./StateBlock";
 
@@ -90,7 +90,7 @@ export function BillingClientPage() {
           <h2>{currentSubscription?.package_name ?? "Ellenor Events package"}</h2>
           {currentSubscription ? (
             <>
-              <p className="statusLine">Status: <strong>{customerStatusLabel(currentSubscription.status)}</strong></p>
+              <p className="statusLine">Status: <strong>{customerStatusLabel(subscriptionLifecycleStatus(currentSubscription))}</strong></p>
               <p>{formatAmount(currentSubscription.amount_minor, currentSubscription.currency)} / {formatBillingInterval(currentSubscription.billing_interval)}</p>
               <p>Started: {formatDate(currentSubscription.started_at ?? currentSubscription.current_period_start)}</p>
               <p>{currentSubscription.current_period_end ? `Renews or expires on ${formatDate(currentSubscription.current_period_end)}` : "Renewal or expiry date is not set yet."}</p>
@@ -99,7 +99,7 @@ export function BillingClientPage() {
                 {currentSubscription.access_source === "MARKETING" ? "This access was granted through an Ellenor Events promotion." : "This access is connected to your selected package."}
                 {currentSubscription.cancel_at_period_end ? " It is set to end at the current period close." : ""}
               </p>
-              {currentSubscription.lifecycle_status !== "ACTIVE" && currentSubscription.status !== "ACTIVE" ? <Link className="primaryButton" href="/packages">Renew subscription</Link> : null}
+              {!subscriptionIsWriteActive(currentSubscription) ? <Link className="primaryButton" href="/packages">Renew subscription</Link> : null}
             </>
           ) : (
             <p className="helperText">Choose an active package to see subscription details.</p>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "../lib/api";
-import { activeSubscription, customerStatusLabel, describeGrant, formatPrice } from "../lib/customer-display";
+import { activeSubscription, customerStatusLabel, describeGrant, formatPrice, subscriptionIsWriteActive } from "../lib/customer-display";
 import { getAccessToken, subscribeToAuthChanges } from "../lib/session";
 import type { BillingOverview, CatalogPackage, CheckoutResponse, PackagePrice } from "../lib/types";
 import { StateBlock } from "./StateBlock";
@@ -50,7 +50,7 @@ export function PackageCatalogPage() {
   async function startCheckout(price: PackagePrice) {
     setCheckoutStatus((current) => ({ ...current, [price.id]: "Preparing checkout..." }));
     try {
-      const renewalSubscription = currentSubscription && currentSubscription.status !== "ACTIVE" ? currentSubscription : null;
+      const renewalSubscription = currentSubscription && !subscriptionIsWriteActive(currentSubscription) ? currentSubscription : null;
       const endpoint = renewalSubscription ? "/billing/subscription/renew" : "/billing/checkout";
       const body = renewalSubscription
         ? { subscription_id: renewalSubscription.id, package_price_id: price.id }
@@ -63,8 +63,8 @@ export function PackageCatalogPage() {
     }
   }
 
-  const activePackagePriceId = currentSubscription?.status === "ACTIVE" ? currentSubscription.package_price_id : null;
-  const activePackagePlanId = currentSubscription?.status === "ACTIVE" ? currentSubscription.package_plan_id : null;
+  const activePackagePriceId = currentSubscription && subscriptionIsWriteActive(currentSubscription) ? currentSubscription.package_price_id : null;
+  const activePackagePlanId = currentSubscription && subscriptionIsWriteActive(currentSubscription) ? currentSubscription.package_plan_id : null;
   const isAuthenticated = Boolean(getAccessToken());
 
   return (
@@ -94,12 +94,12 @@ export function PackageCatalogPage() {
                 <Link className="primaryButton" href="/login">Sign in to choose</Link>
               ) : catalogPackage.prices.length ? catalogPackage.prices.map((price) => (
                 <button className={activePackagePriceId === price.id ? "ghostButton" : "primaryButton"} data-icon={activePackagePriceId === price.id ? "✓" : "→"} disabled={activePackagePriceId === price.id || checkoutStatus[price.id] === "Preparing checkout..." || checkoutStatus[price.id] === "Redirecting to payment..."} key={price.id} type="button" onClick={() => void startCheckout(price)}>
-                  {activePackagePriceId === price.id ? "Current package" : checkoutStatus[price.id] === "Preparing checkout..." ? "Preparing..." : currentSubscription && currentSubscription.status !== "ACTIVE" ? "Renew with this package" : "Choose package"}
+                  {activePackagePriceId === price.id ? "Current package" : checkoutStatus[price.id] === "Preparing checkout..." ? "Preparing..." : currentSubscription && !subscriptionIsWriteActive(currentSubscription) ? "Renew with this package" : "Choose package"}
                 </button>
               )) : <button className="ghostButton" disabled type="button">Checkout coming soon</button>}
             </div>
             {catalogPackage.prices.map((price) => checkoutStatus[price.id] ? <p className="helperText" key={`${price.id}-status`}>{checkoutStatus[price.id]}</p> : null)}
-            {currentSubscription && activePackagePlanId === catalogPackage.id ? <p className="helperText">Your current access is {customerStatusLabel(currentSubscription.status)}.</p> : null}
+            {currentSubscription && activePackagePlanId === catalogPackage.id ? <p className="helperText">Your current access is {customerStatusLabel(currentSubscription.lifecycle_status ?? currentSubscription.status)}.</p> : null}
           </article>
         ))}
       </section>
