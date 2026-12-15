@@ -132,7 +132,7 @@ export function BillingClientPage() {
               <tbody>{overview.subscriptions.map((subscription) => (
                 <tr key={subscription.id}>
                   <td>{subscription.package_name ?? "Ellenor Events package"}<small>{subscription.access_source === "MARKETING" ? "Promotional access" : "Package access"}</small></td>
-                  <td>{customerStatusLabel(subscription.status)}</td>
+                  <td>{customerStatusLabel(subscriptionLifecycleStatus(subscription))}</td>
                   <td>{formatAmount(subscription.amount_minor, subscription.currency)}</td>
                   <td>{subscription.current_period_end ? formatDate(subscription.current_period_end) : "Not set"}</td>
                 </tr>

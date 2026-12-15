@@ -74,6 +74,7 @@ export function describeGrant(grant: PackageEntitlementGrant) {
   if (grant.entitlement_key.endsWith("_per_event")) return `Up to ${grant.quantity} ${label.toLowerCase()} per event`;
   if (grant.entitlement_key.endsWith("_per_month")) return `${grant.quantity} ${label.toLowerCase()} per month`;
   if (grant.entitlement_key === "events") return `${grant.quantity} event workspace${grant.quantity === 1 ? "" : "s"}`;
+  if (grant.entitlement_key === "account_owners") return `${grant.quantity} account owner${grant.quantity === 1 ? "" : "s"}`;
   return `${grant.quantity} ${label.toLowerCase()}`;
 }
 
