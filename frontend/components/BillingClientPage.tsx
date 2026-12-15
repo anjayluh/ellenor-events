@@ -2,37 +2,83 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { apiGet } from "../lib/api";
 import { activeSubscription, customerStatusLabel, entitlementName, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys, subscriptionEntitlementQuantity } from "../lib/customer-display";
-import type { BillingOverview } from "../lib/types";
+import type { BillingOverview, CheckoutStatus } from "../lib/types";
 import { StateBlock } from "./StateBlock";
 
 export function BillingClientPage() {
+  const searchParams = useSearchParams();
+  const provider = searchParams.get("provider");
+  const reference = searchParams.get("reference");
   const [overview, setOverview] = useState<BillingOverview | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
+  const [checkoutStatus, setCheckoutStatus] = useState<CheckoutStatus | null>(null);
 
   useEffect(() => {
-    void apiGet<BillingOverview>("/billing/subscription")
-      .then((nextOverview) => {
+    let cancelled = false;
+    let attempts = 0;
+
+    const load = async () => {
+      try {
+        const nextOverview = await apiGet<BillingOverview>("/billing/subscription");
+        if (cancelled) return;
         setOverview(nextOverview);
+        if (provider && reference) {
+          const nextStatus = await apiGet<CheckoutStatus>(`/billing/checkout/status?provider=${encodeURIComponent(provider)}&reference=${encodeURIComponent(reference)}`);
+          if (cancelled) return;
+          setCheckoutStatus(nextStatus);
+        }
         setStatus("ready");
-      })
-      .catch((error) => {
+      } catch (error) {
+        if (cancelled) return;
         setMessage(error instanceof Error ? error.message : "Could not load billing.");
         setStatus("error");
-      });
-  }, []);
+      }
+    };
+
+    void load();
+    const retryTimer: number | undefined = provider && reference ? window.setInterval(() => {
+      attempts += 1;
+      if (attempts > 6 || checkoutStatus?.verified || ["FAILED", "CANCELLED", "REFUNDED"].includes(checkoutStatus?.payment_status ?? "")) {
+        window.clearInterval(retryTimer);
+        return;
+      }
+      void load();
+    }, 4000) : undefined;
+    return () => {
+      cancelled = true;
+      if (retryTimer !== undefined) window.clearInterval(retryTimer);
+    };
+  }, [checkoutStatus?.payment_status, checkoutStatus?.verified, provider, reference]);
 
   if (status === "loading") return <StateBlock title="Loading billing" message="Preparing your Ellenor Events billing status." />;
-  if (status === "error") return <StateBlock title="Billing unavailable" message={message} />;
-  if (!overview || !overview.subscriptions.length) return <StateBlock title="No active package yet" message="Choose a package to activate event access for your customer account." />;
+  if (status === "error") return <StateBlock title="Billing unavailable" message={message} action={message.toLowerCase().includes("sign in") ? { href: "/login", label: "Sign in" } : undefined} />;
+  if (!overview || !overview.subscriptions.length) return (
+    <section className="stack">
+      {checkoutStatus ? <article className={`panel paymentReturn ${checkoutStatus.verified ? "successPanel" : checkoutStatus.payment_status === "FAILED" || checkoutStatus.payment_status === "CANCELLED" ? "dangerPanel" : "attentionPanel"}`} role="status">
+        <p className="eyebrow">Payment update</p>
+        <h2>{checkoutStatus.verified ? "Your package is active" : checkoutStatus.payment_status === "FAILED" || checkoutStatus.payment_status === "CANCELLED" ? "Payment not completed" : "Payment verification in progress"}</h2>
+        <p>{checkoutStatus.message}</p>
+      </article> : null}
+      <StateBlock title="No active package yet" message="Choose a package to activate event access for your customer account." action={{ href: "/packages", label: "View packages" }} />
+    </section>
+  );
 
   const currentSubscription = activeSubscription(overview.subscriptions);
   const visibleEntitlements = sortEntitlementKeys(currentSubscription?.entitlement_summary ?? []);
 
   return (
     <section className="stack">
+      {checkoutStatus ? <article className={`panel paymentReturn ${checkoutStatus.verified ? "successPanel" : checkoutStatus.payment_status === "FAILED" || checkoutStatus.payment_status === "CANCELLED" ? "dangerPanel" : "attentionPanel"}`} role="status">
+        <p className="eyebrow">Payment update</p>
+        <h2>{checkoutStatus.verified ? "Your package is active" : checkoutStatus.payment_status === "FAILED" || checkoutStatus.payment_status === "CANCELLED" ? "Payment not completed" : "Payment verification in progress"}</h2>
+        <p>{checkoutStatus.message}</p>
+        {!checkoutStatus.verified && checkoutStatus.payment_status !== "FAILED" && checkoutStatus.payment_status !== "CANCELLED" ? <p className="helperText">We will not grant paid access until the provider confirms the payment. You can safely refresh this page.</p> : null}
+        {checkoutStatus.verified ? <Link className="primaryButton" href="/">Continue to your dashboard</Link> : null}
+      </article> : null}
       <section className="hero compact">
         <p className="eyebrow">Billing</p>
         <h1>Your Ellenor Events access</h1>

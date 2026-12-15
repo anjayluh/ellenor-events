@@ -603,3 +603,15 @@ export type CheckoutResponse = {
   checkout_url: string;
   status: string;
 };
+
+export type CheckoutStatus = {
+  transaction_id: string;
+  subscription_id?: string | null;
+  provider: string;
+  provider_reference: string;
+  payment_status: string;
+  subscription_status?: string | null;
+  lifecycle_status?: string | null;
+  verified: boolean;
+  message: string;
+};

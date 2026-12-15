@@ -125,7 +125,7 @@ export function CustomerDashboard() {
           <p className="eyebrow">Customer dashboard</p>
           <h1>{account ? account.account.name : "Your Ellenor Events workspace"}</h1>
           <p>
-            Signed in as {user?.email ?? user?.name ?? "your Ellenor Events account"}.
+            Welcome, {user?.name ?? "to your Ellenor Events account"}.
             {account ? ` Account status: ${customerStatusLabel(account.account.status)} · role: ${account.membership.role.toLowerCase()}.` : ""}
           </p>
         </div>
