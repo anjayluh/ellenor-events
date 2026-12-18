@@ -34,8 +34,8 @@
 - **Screen:** `/register`.
 - **Observed state:** The registration form correctly presents registration guidance, but the live footer message reads “Sign in to continue to your Ellenor Events workspace.”
 - **Expected:** Registration-specific guidance such as “Create your account in a few simple steps.”
-- **Action:** Logged for a small copy-only fix; no primary journey is blocked because the form labels and confirmation panel are clear.
-- **Retest:** Pending implementation decision.
+- **Action:** Updated `frontend/components/LoginForm.tsx` to initialize registration and reset-mode guidance correctly.
+- **Retest:** PASS in production deployment `ad16db8`; `/register` now shows “Create your account in a few simple steps.”
 
 ## Previously corrected issues confirmed by repository state
 

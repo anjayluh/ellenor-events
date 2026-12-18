@@ -22,6 +22,7 @@ Method: Actual browser navigation and rendered-page inspection. These results ar
 | Anonymous visitor | `/vendor-portal` | Provider sign-in boundary | Sign-in-to-manage-provider-profile state rendered | PASS |
 | Public visitor | `/vendor-marketplace` | Public provider browsing or empty state | Marketplace heading rendered; no active vendors state rendered; no private customer data exposed | PASS |
 | Public guest | `/guest-rsvp/not-a-real-token` | Friendly invalid-token response | Invitation-not-found message asked host to resend; no event data exposed | PASS |
+| Prospective customer | `/register` after deployment `ad16db8` | Registration-specific guidance | Footer now reads “Create your account in a few simple steps.” | PASS |
 | Public visitor | `/health` | Production runtime health | `status: ok`, `service: eecs-api` | PASS |
 
 ## Partial or blocked browser journeys
