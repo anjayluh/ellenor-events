@@ -25,7 +25,13 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [name, setName] = useState("");
   const [accountType, setAccountType] = useState<"EVENT_OWNER" | "SERVICE_PROVIDER">("EVENT_OWNER");
-  const [message, setMessage] = useState("Sign in to continue to your Ellenor Events workspace.");
+  const [message, setMessage] = useState(
+    initialMode === "register"
+      ? "Create your account in a few simple steps."
+      : initialMode === "reset"
+        ? "We will help you get back into your account safely."
+        : "Sign in to continue to your Ellenor Events workspace."
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
