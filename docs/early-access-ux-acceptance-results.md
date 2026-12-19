@@ -26,3 +26,6 @@ verified here.
 
 The results intentionally distinguish source/test evidence from deployed
 browser evidence. No provider payment is claimed.
+
+The redesigned dashboard and authenticated role journeys are not reported as
+passed until the new deployment and isolated demo accounts are available.

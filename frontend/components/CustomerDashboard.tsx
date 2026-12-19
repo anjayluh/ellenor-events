@@ -124,75 +124,22 @@ export function CustomerDashboard() {
     <section className="stack dashboardStack">
       <section className="hero compact customerHero">
         <div>
-          <p className="eyebrow">Customer dashboard</p>
+          <p className="eyebrow">Your planning space</p>
           <h1>{account ? account.account.name : "Your Ellenor Events workspace"}</h1>
-          <p>
-            Welcome, {user?.name ?? "to your Ellenor Events account"}.
-            {account ? ` Account status: ${customerStatusLabel(account.account.status)} · role: ${account.membership.role.toLowerCase()}.` : ""}
-          </p>
+          <p>Welcome, {user?.name ?? "to your Ellenor Events account"}. Everything you are planning lives here.</p>
         </div>
         <div className={`summaryPill ${tone}`}>
-          <span>{isEarlyAccess ? "Access state" : subscription && subscriptionIsWriteActive(subscription) ? "Active package" : "Access state"}</span>
+          <span>{isEarlyAccess ? "Access" : subscription && subscriptionIsWriteActive(subscription) ? "Active package" : "Access"}</span>
           <strong>{isEarlyAccess ? "Early Access" : subscription?.package_name ?? "No active package"}</strong>
         </div>
       </section>
 
-      <section className="grid threeColumns">
-        <article className="panel dashboardCard">
-          <p className="eyebrow">Subscription</p>
-          <h2>{isEarlyAccess ? "Early Access" : subscription?.package_name ?? "No active package yet"}</h2>
-          {subscription ? (
-            <>
-              <p className="statusLine">Status: <strong>{customerStatusLabel(subscriptionLifecycleStatus(subscription))}</strong></p>
-              <p>{formatAmount(subscription.amount_minor, subscription.currency)} / {formatBillingInterval(subscription.billing_interval)}</p>
-              <p>{subscription.current_period_end ? `Renews or expires on ${formatDate(subscription.current_period_end)}` : "Access period is not set yet."}</p>
-              {!subscriptionIsWriteActive(subscription) ? <p className="helperText">Your event data is preserved. Choose an active package when you are ready to continue planning.</p> : null}
-            </>
-          ) : isEarlyAccess ? <p className="helperText">Your planning workspace is available while paid subscriptions are being prepared. No payment or fabricated subscription has been created.</p> : <p className="helperText">Choose an Ellenor Events package to activate event creation and planning access.</p>}
-          <div className="buttonRow compactButtons">
-            <Link className="ghostButton" href="/billing">View billing</Link>
-            {!isEarlyAccess && (!subscription || !subscriptionIsWriteActive(subscription)) ? <Link className="primaryButton" href="/packages">View packages</Link> : null}
-          </div>
-        </article>
-
-        <article className="panel dashboardCard">
-          <p className="eyebrow">Events</p>
-          <h2>{activeEventCount} active event{activeEventCount === 1 ? "" : "s"}</h2>
-          <p>{eventsEntitlement ? `Events: ${entitlementQuantity(eventsEntitlement)}` : isEarlyAccess ? "Event access is available during Early Access." : "Event access is not active yet."}</p>
-          <p className="helperText">Existing event history is preserved even when package access changes.</p>
-          <Link className="ghostButton eventDetailsLink" href="#events">Review events</Link>
-        </article>
-
-        <article className="panel dashboardCard">
-          <p className="eyebrow">Planning attention</p>
-          <h2>What needs attention</h2>
-          {data?.projects.length ? (
-            <p>Your event workspace is ready. Open the event to manage budget, meetings, committee, vendors, and invites according to your role.</p>
-          ) : (
-          <p>No event workspace exists yet. {isEarlyAccess ? "Create your first event to begin planning." : "Create one when your package allows event access."}</p>
-          )}
-          <p className="helperText">No fabricated metrics are shown; deeper planning insights will appear when the underlying activity data exists.</p>
-        </article>
-      </section>
-
-      {((subscription && subscriptionIsWriteActive(subscription)) || isEarlyAccess) && data?.projects.length === 0 ? (
-        <section className="panel onboardingPanel" id="create-event">
-          <p className="eyebrow">A gentle first step</p>
-          <h2>{isEarlyAccess ? "Your workspace is ready. Let’s begin with your event." : "Your package is active. Let’s begin with your event."}</h2>
-          <p>Create the event workspace that will hold your guests, vendors, budget, timeline, and planning team.</p>
-          <div className="buttonRow compactButtons">
-            <a className="primaryButton" href="#events">Create your first event</a>
-            <Link className="ghostButton" href="/billing">Review your package</Link>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="grid twoColumns" id="events">
-        <article className="panel actionPanel">
+      <section className="grid dashboardLeadGrid" id="events">
+        <article className="panel actionPanel dashboardEventsPanel">
           <div className="sectionHeader">
             <div>
-              <p className="eyebrow">My Events</p>
-              <h2>Event workspaces</h2>
+              <p className="eyebrow">Your events</p>
+              <h2>{activeEventCount ? "Continue planning" : "Begin with your event"}</h2>
             </div>
             <span className="badge">{data?.projects.length ?? 0} connected</span>
           </div>
@@ -204,8 +151,8 @@ export function CustomerDashboard() {
             </div>
           ) : (
             <div className="stack">
-              <StateBlock title="No event yet" message={isEarlyAccess ? "Start your first event workspace during Early Access." : "Start your first event workspace when your account has active event access."} />
-              <ProjectOnboardingForm onCreated={() => void loadDashboard()} />
+              <p className="leadText">Create your first event workspace to bring together your guests, team, timeline and decisions.</p>
+              {isEarlyAccess || (subscription && subscriptionIsWriteActive(subscription)) ? <ProjectOnboardingForm onCreated={() => void loadDashboard()} /> : <StateBlock title="Event access is not active yet" message="Choose an active package to create an event workspace." action={{ href: "/packages", label: "View packages" }} />}
             </div>
           )}
           {data?.projects.length ? (
@@ -216,23 +163,41 @@ export function CustomerDashboard() {
           ) : null}
         </article>
 
-        <aside className="panel">
-          <p className="eyebrow">Account usage</p>
-          <h2>{account?.account.name ?? "Customer account"}</h2>
+        <aside className="panel dashboardNextPanel">
+          <p className="eyebrow">Next step</p>
+          <h2>{data?.projects.length ? "Open your event" : "Set the foundation"}</h2>
+          <p>{data?.projects.length ? "Choose an event to see its planning tools and the people working with you." : "Your private planning space is ready. Add the event details when you are ready to begin."}</p>
+          <div className="usageSummary">
+            <span>{eventsEntitlement ? `Events available: ${entitlementQuantity(eventsEntitlement)}` : isEarlyAccess ? "Planning access is ready" : "Event access is not active"}</span>
+            <strong>{activeEventCount} active event{activeEventCount === 1 ? "" : "s"}</strong>
+          </div>
           {entitlementHighlights.length ? (
-            <div className="usageList">
-              {entitlementHighlights.map((entitlement) => (
-                <div className="usageRow" key={entitlement.id}>
-                  <span>{entitlementName(entitlement.key)}</span>
-                  <strong>{entitlementQuantity(entitlement)}</strong>
-                </div>
-              ))}
+            <div className="usageList compactUsageList">
+              {entitlementHighlights.slice(0, 4).map((entitlement) => <div className="usageRow" key={entitlement.id}><span>{entitlementName(entitlement.key)}</span><strong>{entitlementQuantity(entitlement)}</strong></div>)}
             </div>
-          ) : (
-            <p className="helperText">{isEarlyAccess ? "Your planning tools are available during Early Access." : "No active usage limits are available yet. Choose a package to activate access."}</p>
-          )}
-          <Link className="ghostButton eventDetailsLink" href="/billing">See subscription details</Link>
+          ) : null}
         </aside>
+      </section>
+
+      <section className={`grid ${isEarlyAccess ? "twoColumns" : "threeColumns"}`}>
+        {!isEarlyAccess ? <article className="panel dashboardCard">
+          <p className="eyebrow">Package</p>
+          <h2>{subscription?.package_name ?? "No active package yet"}</h2>
+          {subscription ? <><p className="statusLine">{customerStatusLabel(subscriptionLifecycleStatus(subscription))}</p><p>{formatAmount(subscription.amount_minor, subscription.currency)} / {formatBillingInterval(subscription.billing_interval)}</p><p className="helperText">{subscription.current_period_end ? `Renews or expires on ${formatDate(subscription.current_period_end)}` : "Your package period is not set yet."}</p></> : <p className="helperText">Choose a package to activate event planning access.</p>}
+          <Link className="ghostButton" href="/billing">View billing</Link>
+        </article> : null}
+        <article className="panel dashboardCard">
+          <p className="eyebrow">Planning focus</p>
+          <h2>Keep the important things close</h2>
+          <p>{data?.projects.length ? "Open an event to manage guests, vendors, budget, timeline and your planning team according to your role." : "Your event workspace will bring the planning details together in one calm place."}</p>
+          <p className="helperText">Only information supported by your account and event data appears here.</p>
+        </article>
+        <article className="panel dashboardCard">
+          <p className="eyebrow">Your account</p>
+          <h2>{account?.account.name ?? "Customer account"}</h2>
+          <p>{isEarlyAccess ? "Your planning workspace is available during Early Access." : `Account status: ${account ? customerStatusLabel(account.account.status) : "Active"}.`}</p>
+          <Link className="ghostButton" href="/account">Account details</Link>
+        </article>
       </section>
     </section>
   );

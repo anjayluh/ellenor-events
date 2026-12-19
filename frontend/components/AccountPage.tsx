@@ -52,10 +52,10 @@ export function AccountPage() {
       <article className="panel actionPanel">
         <div className="sectionHeader">
           <div>
-            <p className="eyebrow">Subscription</p>
+            <p className="eyebrow">Access</p>
             <h2>{billing?.access_mode === "EARLY_ACCESS" || billing?.billing_mode === "disabled" ? "Early Access" : activeSubscription(billing?.subscriptions ?? [])?.package_name ?? "No active package"}</h2>
           </div>
-          <Link className="ghostButton" href="/billing">Open billing</Link>
+          {billing?.billing_enabled ? <Link className="ghostButton" href="/billing">Open billing</Link> : null}
         </div>
         {activeSubscription(billing?.subscriptions ?? []) ? (
           <>
@@ -63,7 +63,7 @@ export function AccountPage() {
             <p>{formatAmount(activeSubscription(billing?.subscriptions ?? [])?.amount_minor ?? 0, activeSubscription(billing?.subscriptions ?? [])?.currency ?? "UGX")} / {formatBillingInterval(activeSubscription(billing?.subscriptions ?? [])?.billing_interval ?? "MONTHLY")}</p>
             <p className="helperText">{formatDate(activeSubscription(billing?.subscriptions ?? [])?.current_period_end)} is the current renewal or expiry date.</p>
           </>
-        ) : billing?.access_mode === "EARLY_ACCESS" || billing?.billing_mode === "disabled" ? <p className="helperText">Paid subscriptions are currently disabled while Ellenor Events is in Early Access. No payment details or fabricated subscription period are shown.</p> : <p className="helperText">Choose a package to see subscription and payment details here.</p>}
+        ) : billing?.access_mode === "EARLY_ACCESS" || billing?.billing_mode === "disabled" ? <p className="helperText">Your planning workspace is available during Early Access. Billing is not needed right now.</p> : <p className="helperText">Choose a package to see subscription and payment details here.</p>}
       </article>
       <article className="panel actionPanel dangerPanel">
         <p className="eyebrow">Close account</p>

@@ -56,15 +56,24 @@ export function BillingClientPage() {
 
   if (status === "loading") return <StateBlock title="Loading billing" message="Preparing your Ellenor Events billing status." />;
   if (status === "error") return <StateBlock title="Billing unavailable" message={message} action={message.toLowerCase().includes("sign in") ? { href: "/login", label: "Sign in" } : undefined} />;
+  if (overview?.billing_mode === "disabled") return (
+    <section className="stack">
+      <article className="panel successPanel" role="status">
+        <p className="eyebrow">Early Access</p>
+        <h1>You&apos;re all set.</h1>
+        <p>Billing isn&apos;t needed during Early Access. Your planning workspace and event data are available without payment details.</p>
+        <Link className="primaryButton" href="/">Return to your dashboard</Link>
+      </article>
+    </section>
+  );
   if (!overview || !overview.subscriptions.length) return (
     <section className="stack">
-      {overview?.access_mode === "EARLY_ACCESS" || overview?.billing_mode === "disabled" ? <article className="panel successPanel" role="status"><p className="eyebrow">Early Access</p><h2>Your planning workspace is available.</h2><p>Paid subscriptions are currently disabled while Ellenor Events is in Early Access. You do not need payment details, and no paid subscription has been created for this access.</p><p className="helperText">Your account, event data, permissions and planning tools remain separate from future billing.</p></article> : null}
       {checkoutStatus ? <article className={`panel paymentReturn ${checkoutStatus.verified ? "successPanel" : checkoutStatus.payment_status === "FAILED" || checkoutStatus.payment_status === "CANCELLED" ? "dangerPanel" : "attentionPanel"}`} role="status">
         <p className="eyebrow">Payment update</p>
         <h2>{checkoutStatus.verified ? "Your package is active" : checkoutStatus.payment_status === "FAILED" || checkoutStatus.payment_status === "CANCELLED" ? "Payment not completed" : "Payment verification in progress"}</h2>
         <p>{checkoutStatus.message}</p>
       </article> : null}
-      {overview?.billing_mode !== "disabled" ? <StateBlock title="No active package yet" message="Choose a package to activate event access for your customer account." action={{ href: "/packages", label: "View packages" }} /> : null}
+      <StateBlock title="No active package yet" message="Choose a package to activate event access for your customer account." action={{ href: "/packages", label: "View packages" }} />
     </section>
   );
 

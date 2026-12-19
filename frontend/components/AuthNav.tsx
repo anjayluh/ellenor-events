@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiGet } from "../lib/api";
 import { clearSession, consumeSessionNotice, getSessionUser, subscribeToAuthChanges } from "../lib/session";
-import type { AuthUser } from "../lib/types";
+import type { AuthUser, BillingOverview } from "../lib/types";
 import { Icon } from "./Icon";
 
 export function AuthNav() {
@@ -14,6 +14,7 @@ export function AuthNav() {
   const [notice, setNotice] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [billingEnabled, setBillingEnabled] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -23,9 +24,13 @@ export function AuthNav() {
       setIsReady(true);
       setNotice(nextUser ? "" : detail?.message || consumeSessionNotice());
       setIsAdmin(false);
+      setBillingEnabled(null);
       if (!nextUser) {
         return;
       }
+      void apiGet<BillingOverview>("/billing/subscription")
+        .then((overview) => setBillingEnabled(overview.billing_enabled))
+        .catch(() => setBillingEnabled(true));
       void apiGet("/admin/me")
         .then(() => setIsAdmin(true))
         .catch(() => setIsAdmin(false));
@@ -69,8 +74,8 @@ export function AuthNav() {
       <nav className="nav" id="account-navigation" aria-label="Account navigation">
         <Link href="/" onClick={() => setMenuOpen(false)}>Dashboard</Link>
         <Link href="/#events" onClick={() => setMenuOpen(false)}>My Events</Link>
-        <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link>
-        <Link href="/billing" onClick={() => setMenuOpen(false)}>Billing</Link>
+        {billingEnabled !== false ? <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link> : null}
+        {billingEnabled !== false ? <Link href="/billing" onClick={() => setMenuOpen(false)}>Billing</Link> : null}
         {user.account_type === "SERVICE_PROVIDER" ? <Link href="/vendor-portal" onClick={() => setMenuOpen(false)}>Provider dashboard</Link> : <Link href="/vendor-marketplace" onClick={() => setMenuOpen(false)}>Marketplace</Link>}
         <Link href="/account" onClick={() => setMenuOpen(false)}>Account</Link>
         {isAdmin ? <Link href="/admin" onClick={() => setMenuOpen(false)}>Team area</Link> : null}

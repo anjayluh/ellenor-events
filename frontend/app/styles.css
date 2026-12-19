@@ -113,6 +113,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .dashboardStack { gap: 22px; }
+.dashboardLeadGrid { grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr); }
+.dashboardEventsPanel, .dashboardNextPanel { min-width: 0; }
+.dashboardNextPanel { gap: 14px; }
+.dashboardNextPanel h2 { margin: 0; }
+.leadText { color: var(--ink); font-size: 1.05rem; line-height: 1.55; }
+.usageSummary { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; display: grid; gap: 5px; padding: 14px; }
+.usageSummary span { color: var(--muted); font-size: 0.86rem; font-weight: 700; }
+.usageSummary strong { color: var(--purple); }
+.compactUsageList { margin: 0; }
 .customerHero { align-items: center; display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(220px, 0.34fr); }
 .summaryPill { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.26); border-radius: 26px; padding: 18px; }
 .summaryPill span { color: rgba(255, 255, 255, 0.74); display: block; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
@@ -126,7 +135,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .usageRow { align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; display: flex; gap: 12px; justify-content: space-between; padding: 12px 14px; }
 .usageRow span { color: var(--muted); font-weight: 700; }
 .usageRow strong { color: var(--purple); text-align: right; }
-@media (max-width: 860px) { .customerHero { grid-template-columns: 1fr; } .summaryPill { max-width: 100%; } .cardTitleRow { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 860px) { .customerHero { grid-template-columns: 1fr; } .dashboardLeadGrid { grid-template-columns: 1fr; } .summaryPill { max-width: 100%; } .cardTitleRow { align-items: flex-start; flex-direction: column; } }
 
 .eventHero { align-items: end; display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) auto; }
 .eventHeroMeta { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 10px; }

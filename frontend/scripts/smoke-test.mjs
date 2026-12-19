@@ -41,6 +41,16 @@ assert.match(shell, /ellenor-events-logo-64\.png/, 'Portal shell should render t
 const authNav = readFileSync(join(root, 'components/AuthNav.tsx'), 'utf8');
 assert.doesNotMatch(authNav, /href="\/meetings"|href="\/budget"|href="\/committee"|href="\/vendors"|href="\/invites"/, 'Global nav should not expose event-scoped sections without an event context');
 assert.doesNotMatch(authNav, /navPlaceholder/, 'Admin navigation should not render unless admin access is confirmed');
+assert.match(authNav, /billingEnabled/, 'Authenticated navigation should know whether billing is enabled');
+assert.match(authNav, /billingEnabled !== false/, 'Packages and Billing links should be hidden during Early Access');
+
+const dashboard = readFileSync(join(root, 'components/CustomerDashboard.tsx'), 'utf8');
+assert.match(dashboard, /isEarlyAccess/, 'Customer dashboard should identify Early Access explicitly');
+assert.match(dashboard, /!isEarlyAccess/, 'Paid subscription content should be conditional during Early Access');
+assert.match(dashboard, /Your events/, 'Customer dashboard should prioritise event workspaces');
+
+const billingPage = readFileSync(join(root, 'components/BillingClientPage.tsx'), 'utf8');
+assert.match(billingPage, /Billing.*needed during Early Access/, 'Direct billing access should be reassuring during Early Access');
 
 const api = readFileSync(join(root, 'lib/api.ts'), 'utf8');
 assert.match(api, /Authorization/, 'API client should support bearer authorization');

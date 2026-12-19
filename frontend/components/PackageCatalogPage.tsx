@@ -86,7 +86,7 @@ export function PackageCatalogPage() {
             </div>
             <p>{catalogPackage.description}</p>
             <div className="meta">
-              {catalogPackage.prices.length ? catalogPackage.prices.map((price) => <span className="badge" key={price.id}>{formatPrice(price)}</span>) : <span className="badge">Pricing to be confirmed</span>}
+              {!billingEnabled ? <span className="badge">Details available when billing opens</span> : catalogPackage.prices.length ? catalogPackage.prices.map((price) => <span className="badge" key={price.id}>{formatPrice(price)}</span>) : <span className="badge">Pricing to be confirmed</span>}
             </div>
             <ul>
               {catalogPackage.entitlement_grants.map((grant) => <li key={grant.id}>{describeGrant(grant)}</li>)}
