@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID, uuid5
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.core.config import settings
@@ -103,17 +103,17 @@ def load_manifest(path: str | None) -> dict[str, str]:
     return {str(key): str(value["id"] if isinstance(value, dict) else value) for key, value in payload.items()}
 
 
-def user_id_for(persona: str, manifest: dict[str, str]) -> UUID:
+def user_id_for(persona: str, manifest: dict[str, str], allow_unlinked_personas: bool = False) -> UUID:
     if persona in manifest:
         return UUID(manifest[persona])
-    if settings.uses_remote_supabase_auth:
+    if settings.uses_remote_supabase_auth and not allow_unlinked_personas:
         raise RuntimeError(f"Remote Supabase Auth requires an existing auth user ID for demo persona: {persona}")
     return stable_id(f"user:{persona}")
 
 
-def seed_user(db, persona: str, manifest: dict[str, str]) -> UUID:
+def seed_user(db, persona: str, manifest: dict[str, str], allow_unlinked_personas: bool = False) -> UUID:
     name, account_type, email, phone = PERSONAS[persona]
-    identity = user_id_for(persona, manifest)
+    identity = user_id_for(persona, manifest, allow_unlinked_personas)
     user = db.get(User, identity)
     if user is None:
         user = User(id=identity)
@@ -150,6 +150,9 @@ def add_account(db, owner_id: UUID, account_id: UUID, name: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed isolated Ellenor Events demo data")
     parser.add_argument("--manifest", help="JSON map of persona names to existing Supabase Auth user IDs")
+    parser.add_argument("--owner-user-id", help="Existing Ellenor Events owner ID for a narrowly scoped account seed")
+    parser.add_argument("--account-id", help="Existing customer account ID for a narrowly scoped account seed")
+    parser.add_argument("--allow-unlinked-personas", action="store_true", help="Create clearly labelled local demo profile rows for personas without Auth accounts")
     parser.add_argument("--confirm", required=True, help="Must equal SEED_ISOLATED_DEMO_DATA")
     args = parser.parse_args()
     if args.confirm != CONFIRMATION:
@@ -158,21 +161,40 @@ def main() -> None:
         raise SystemExit("Refusing to seed production. Use an isolated development or preview database.")
 
     manifest = load_manifest(args.manifest)
+    if bool(args.owner_user_id) != bool(args.account_id):
+        raise SystemExit("Pass both --owner-user-id and --account-id together")
+    existing_account_id = UUID(args.account_id) if args.account_id else None
+    if args.owner_user_id:
+        manifest["bride"] = args.owner_user_id
     now = datetime.now(timezone.utc)
     with SessionLocal() as db:
-        users = {key: seed_user(db, key, manifest) for key in PERSONAS}
+        users = {key: seed_user(db, key, manifest, args.allow_unlinked_personas) for key in PERSONAS}
         accounts = {}
-        for owner_key, account_name in (("bride", "Nabirye & Kato Demo Account"), ("introduction_host", "Achen Family Demo Account"), ("birthday_host", "Aisha Celebration Demo Account"), ("organiser", "Doreen Events Demo Account")):
-            account_id = stable_id(f"account:{owner_key}")
-            accounts[owner_key] = account_id
-            add_account(db, users[owner_key], account_id, account_name)
+        if existing_account_id:
+            if db.get(CustomerAccount, existing_account_id) is None:
+                raise SystemExit(f"Customer account not found: {existing_account_id}")
+            accounts = {owner_key: existing_account_id for owner_key in ("bride", "introduction_host", "birthday_host", "organiser")}
+            member = db.query(CustomerAccountMember).filter_by(customer_account_id=existing_account_id, user_id=users["bride"]).one_or_none()
+            if member is None:
+                db.add(CustomerAccountMember(customer_account_id=existing_account_id, user_id=users["bride"], role="OWNER", status="ACTIVE"))
+            entitlement = db.query(AccountEntitlement).filter_by(customer_account_id=existing_account_id, key="early_access").one_or_none()
+            if entitlement is None:
+                db.add(AccountEntitlement(customer_account_id=existing_account_id, key="early_access", quantity=None, used_quantity=0, status="ACTIVE", metadata_json={"source": "DEMO_EARLY_ACCESS", "demo": True, "access_mode": "disabled"}))
+        else:
+            for owner_key, account_name in (("bride", "Nabirye & Kato Demo Account"), ("introduction_host", "Achen Family Demo Account"), ("birthday_host", "Aisha Celebration Demo Account"), ("organiser", "Doreen Events Demo Account")):
+                account_id = stable_id(f"account:{owner_key}")
+                accounts[owner_key] = account_id
+                add_account(db, users[owner_key], account_id, account_name)
 
         projects = {}
         for key, (event_type, title, owner_key, partner_key, event_date, location) in PROJECTS.items():
             project_id = stable_id(f"project:{key}")
             projects[key] = project_id
-            upsert(db, Project, project_id, type=event_type, title=f"[DEMO] {title}", customer_account_id=accounts["bride" if key == "wedding" else owner_key], owner_user_id=users[owner_key], partner_user_id=users[partner_key] if partner_key else None, event_date=event_date, status="active")
-            add_member(db, project_id, users[owner_key], "OWNER", "admin", "FULL_ACCESS")
+            effective_owner_key = "bride" if existing_account_id else owner_key
+            upsert(db, Project, project_id, type=event_type, title=f"[DEMO] {title}", customer_account_id=accounts["bride" if key == "wedding" else owner_key], owner_user_id=users[effective_owner_key], partner_user_id=users[partner_key] if partner_key else None, event_date=event_date, status="active")
+            add_member(db, project_id, users[effective_owner_key], "OWNER", "admin", "FULL_ACCESS")
+            if existing_account_id and owner_key != effective_owner_key:
+                add_member(db, project_id, users[owner_key], "COMMITTEE_CHAIR", "committee_admin", "SUMMARY_ACCESS")
             if partner_key:
                 add_member(db, project_id, users[partner_key], "PARTNER", "admin", "FULL_ACCESS")
             if key == "wedding":
