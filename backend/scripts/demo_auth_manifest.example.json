@@ -1,0 +1,22 @@
+{
+  "bride": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "groom": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "organiser": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "introduction_host": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "birthday_host": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "chair": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "committee_one": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "committee_two": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "family_viewer": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "guest_viewer": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "makeup": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "hair": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "decor": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "hire": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "venue": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "catering": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "photo": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "cake": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "sound": {"id": "SUPABASE_AUTH_USER_UUID"},
+  "florist": {"id": "SUPABASE_AUTH_USER_UUID"}
+}
