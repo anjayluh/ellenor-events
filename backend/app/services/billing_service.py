@@ -83,6 +83,8 @@ def create_checkout(
     provider: PaymentProvider | None = None,
     redirect_url: str | None = None,
 ) -> tuple[CustomerSubscription, PaymentTransaction]:
+    if not settings.billing_enabled:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Paid subscriptions are currently disabled while Ellenor Events is in Early Access")
     account_id = resolve_owned_account(db, current_user, customer_account_id)
     price, package = get_price_with_package_or_404(db, package_price_id)
     validate_checkout_price(price, package)
@@ -157,6 +159,8 @@ def create_renewal_checkout(
     provider: PaymentProvider | None = None,
     redirect_url: str | None = None,
 ) -> tuple[CustomerSubscription, PaymentTransaction]:
+    if not settings.billing_enabled:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Paid subscriptions are currently disabled while Ellenor Events is in Early Access")
     subscription = db.query(CustomerSubscription).filter(CustomerSubscription.id == subscription_id).with_for_update().first()
     if not subscription:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found")

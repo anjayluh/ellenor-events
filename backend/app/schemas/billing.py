@@ -189,3 +189,6 @@ class BillingOverview(BaseModel):
     subscriptions: list[CustomerSubscriptionRead] = Field(default_factory=list)
     payments: list[PaymentTransactionRead] = Field(default_factory=list)
     reminders: list[SubscriptionReminderRead] = Field(default_factory=list)
+    billing_mode: str = "disabled"
+    billing_enabled: bool = False
+    access_mode: str | None = None

@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     whatsapp_cloud_api_token: str | None = None
     whatsapp_phone_number_id: str | None = None
     notification_max_attempts: int = 3
+    billing_mode: str = "disabled"
     payment_provider: str = "flutterwave"
     flutterwave_secret_key: str | None = None
     flutterwave_public_key: str | None = None
@@ -186,6 +187,8 @@ class Settings(BaseSettings):
 
     def validate_deployment_configuration(self) -> None:
         errors = []
+        if self.billing_mode not in {"disabled", "sandbox", "live"}:
+            errors.append("billing mode is unsupported")
         if not self.has_configured_database_url:
             errors.append("database URL is missing")
         elif self.database_points_to_localhost:
@@ -202,22 +205,17 @@ class Settings(BaseSettings):
             if origin
         ):
             errors.append("auth redirect origins include localhost")
-        if self.is_production and self.payment_provider == "mock":
+        if self.is_production and self.billing_enabled and self.payment_provider == "mock":
             errors.append("mock payment provider is not allowed in production")
         if self.is_production and not self.cron_secret:
             errors.append("subscription maintenance secret is missing")
-        if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
+        if self.payment_provider not in {"mock", "flutterwave"}:
             errors.append("payment provider is unsupported")
-        if self.is_production and self.payment_provider == "flutterwave":
+        if self.billing_mode == "live" and self.payment_provider == "flutterwave":
             if not self.flutterwave_secret_key:
                 errors.append("flutterwave_secret_key_missing")
             if not self.flutterwave_webhook_secret:
                 errors.append("flutterwave_webhook_secret_missing")
-        if self.is_production and self.payment_provider == "morzepay":
-            if not self.morzepay_api_key:
-                errors.append("Morzepay API key is missing")
-            if not self.morzepay_webhook_secret:
-                errors.append("Morzepay webhook secret is missing")
         if self.is_production and self.email_provider == "mock":
             errors.append("mock email provider is not allowed in production")
         if self.is_production and self.email_provider == "resend" and not self.resend_api_key:
@@ -241,6 +239,8 @@ class Settings(BaseSettings):
     @property
     def deployment_config_errors(self) -> list[str]:
         errors = []
+        if self.billing_mode not in {"disabled", "sandbox", "live"}:
+            errors.append("billing_mode_unsupported")
         if not self.has_configured_database_url:
             errors.append("database_url_missing")
         elif self.database_points_to_localhost:
@@ -257,22 +257,17 @@ class Settings(BaseSettings):
             if origin
         ):
             errors.append("auth_redirect_origins_include_localhost")
-        if self.is_production and self.payment_provider == "mock":
+        if self.is_production and self.billing_enabled and self.payment_provider == "mock":
             errors.append("mock_payment_provider_in_production")
         if self.is_production and not self.cron_secret:
             errors.append("cron_secret_missing")
-        if self.payment_provider not in {"mock", "flutterwave", "morzepay"}:
+        if self.payment_provider not in {"mock", "flutterwave"}:
             errors.append("payment_provider_unsupported")
-        if self.is_production and self.payment_provider == "flutterwave":
+        if self.billing_mode == "live" and self.payment_provider == "flutterwave":
             if not self.flutterwave_secret_key:
                 errors.append("flutterwave_secret_key_missing")
             if not self.flutterwave_webhook_secret:
                 errors.append("flutterwave_webhook_secret_missing")
-        if self.is_production and self.payment_provider == "morzepay":
-            if not self.morzepay_api_key:
-                errors.append("morzepay_api_key_missing")
-            if not self.morzepay_webhook_secret:
-                errors.append("morzepay_webhook_secret_missing")
         if self.is_production and self.email_provider == "mock":
             errors.append("mock_email_provider_in_production")
         if self.is_production and self.email_provider == "resend" and not self.resend_api_key:
@@ -307,6 +302,10 @@ class Settings(BaseSettings):
     @property
     def checkout_redirect_url(self) -> str:
         return self.billing_checkout_redirect_url or f"{self.frontend_url.rstrip('/')}/billing"
+
+    @property
+    def billing_enabled(self) -> bool:
+        return self.billing_mode in {"sandbox", "live"}
 
     @property
     def signup_confirmation_redirect_url(self) -> str:

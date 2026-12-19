@@ -36,6 +36,7 @@ from app.services.billing_service import (
     require_account_owner,
 )
 from app.services.customer_account_service import list_user_account_memberships
+from app.services.entitlement_service import EARLY_ACCESS_ENTITLEMENT_KEY, active_entitlements
 from app.services.payment_provider import get_payment_provider
 from app.services.subscription_service import create_due_subscription_reminders, expire_due_subscriptions, subscription_lifecycle_status
 
@@ -228,6 +229,9 @@ def get_billing_overview(current_user: CurrentUser = Depends(get_current_user), 
         subscriptions=[serialize_subscription(subscription, db) for subscription in subscriptions],
         payments=[serialize_payment(payment) for payment in payments],
         reminders=reminders,
+        billing_mode=settings.billing_mode,
+        billing_enabled=settings.billing_enabled,
+        access_mode="EARLY_ACCESS" if settings.billing_mode == "disabled" and any(active_entitlements(db, account_id, EARLY_ACCESS_ENTITLEMENT_KEY) for account_id in account_ids) else None,
     )
 
 

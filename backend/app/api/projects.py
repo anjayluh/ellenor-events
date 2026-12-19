@@ -71,6 +71,13 @@ def create_project(payload: ProjectCreate, current_user: CurrentUser = Depends(g
     if settings.uses_remote_supabase_auth and db.get_bind().dialect.name == "postgresql":
         try:
             with trusted_backend_write(db):
+                if settings.billing_mode == "disabled":
+                    owner = db.query(User).filter(User.id == current_user.id).first()
+                    project, membership = create_project_for_account(db, owner=owner, payload=payload)
+                    write_audit_log(db, "project.created", actor_user_id=current_user.id, project_id=project.id)
+                    db.commit()
+                    db.refresh(project)
+                    return serialize_project(project, membership)
                 project_id = db.execute(
                     text(
                         """

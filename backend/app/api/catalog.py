@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.catalog import PackageEntitlementGrant, PackagePlan, PackagePrice
 from app.schemas.catalog import PackageEntitlementGrantRead, PackagePlanRead, PackagePriceRead, PublicPackageRead
@@ -41,6 +42,8 @@ def serialize_package(package: PackagePlan, db: Session, *, public: bool = False
         "display_order": package.display_order,
         "prices": prices,
         "entitlement_grants": grants,
+        "billing_mode": settings.billing_mode,
+        "billing_enabled": settings.billing_enabled,
     }
     if public:
         return PublicPackageRead(**payload)

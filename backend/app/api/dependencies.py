@@ -189,6 +189,14 @@ def get_project_membership(
     if not membership:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not a member of this project")
     if request and request.method != "GET" and not request.url.path.endswith("/read"):
+        if settings.billing_mode == "disabled":
+            from app.models.project import Project
+            from app.services.entitlement_service import ensure_early_access_entitlement
+
+            project = db.query(Project).filter(Project.id == project_id).first()
+            if project:
+                with trusted_backend_write(db):
+                    ensure_early_access_entitlement(db, project.customer_account_id)
         require_project_write_access(db, membership)
     return membership
 

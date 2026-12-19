@@ -229,3 +229,5 @@ class PublicPackageRead(BaseModel):
     display_order: int
     prices: list[PackagePriceRead] = Field(default_factory=list)
     entitlement_grants: list[PackageEntitlementGrantRead] = Field(default_factory=list)
+    billing_mode: str = "disabled"
+    billing_enabled: bool = False

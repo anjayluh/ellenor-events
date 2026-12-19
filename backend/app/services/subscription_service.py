@@ -9,6 +9,7 @@ from app.models.project import Project
 from app.models.project_member import ProjectMember
 from app.models.subscription_reminder import SubscriptionReminder
 from app.core.config import settings
+from app.services.entitlement_service import EARLY_ACCESS_ENTITLEMENT_KEY, active_entitlements
 
 
 def now_utc() -> datetime:
@@ -59,6 +60,8 @@ def subscription_is_write_active(subscription: CustomerSubscription, *, now: dat
 def require_project_write_access(db: Session, membership: ProjectMember) -> None:
     project = db.query(Project).filter(Project.id == membership.project_id).first()
     if not project:
+        return
+    if settings.billing_mode == "disabled" and active_entitlements(db, project.customer_account_id, EARLY_ACCESS_ENTITLEMENT_KEY):
         return
     subscriptions = (
         db.query(CustomerSubscription)

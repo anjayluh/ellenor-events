@@ -158,6 +158,7 @@ def test_production_flutterwave_requires_server_credentials():
     settings = Settings(
         _env_file=None,
         environment="production",
+        billing_mode="live",
         payment_provider="flutterwave",
         flutterwave_secret_key=None,
         flutterwave_webhook_secret=None,

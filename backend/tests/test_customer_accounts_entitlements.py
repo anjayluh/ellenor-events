@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -133,6 +133,25 @@ def test_new_account_without_paid_or_marketing_entitlement_cannot_create_event(c
     )
 
     assert response.status_code == 402
+
+
+def test_early_access_mode_creates_explicit_access_grant_and_allows_event_creation(client, db_session: Session, monkeypatch):
+    monkeypatch.setattr(settings, "billing_mode", "disabled")
+    owner = create_user(db_session, name="Early Access Owner")
+    db_session.commit()
+
+    response = client.post(
+        "/projects",
+        headers=auth_headers(owner),
+        json={"type": "wedding", "title": "Early Access Wedding", "event_date": None},
+    )
+
+    assert response.status_code == 200
+    account = db_session.query(CustomerAccount).filter_by(id=UUID(response.json()["customer_account_id"])).one()
+    early_access = db_session.query(AccountEntitlement).filter_by(customer_account_id=account.id, key="early_access").one()
+    assert early_access.quantity is None
+    assert early_access.metadata_json["source"] == "EARLY_ACCESS"
+    assert early_access.metadata_json["access_mode"] == "disabled"
 
 
 def test_remote_project_creation_entitlement_denial_returns_clean_error(monkeypatch):

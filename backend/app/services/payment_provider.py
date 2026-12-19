@@ -341,6 +341,8 @@ class MorzepayProvider(PaymentProvider):
 
 
 def get_payment_provider(provider: str | None = None) -> PaymentProvider:
+    if not settings.billing_enabled:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Paid subscriptions are currently disabled while Ellenor Events is in Early Access")
     provider_name = (provider or settings.payment_provider).lower()
     if provider_name == "mock":
         if settings.is_production:
@@ -348,6 +350,4 @@ def get_payment_provider(provider: str | None = None) -> PaymentProvider:
         return MockPaymentProvider()
     if provider_name == "flutterwave":
         return FlutterwaveProvider()
-    if provider_name == "morzepay":
-        return MorzepayProvider()
     raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Configured payment provider is unsupported")

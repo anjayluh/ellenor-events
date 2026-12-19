@@ -4,9 +4,12 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.customer_account import AccountEntitlement
 
 EVENTS_ENTITLEMENT_KEY = "events"
+EARLY_ACCESS_ENTITLEMENT_KEY = "early_access"
+EARLY_ACCESS_ENTITLEMENT_METADATA = {"source": "EARLY_ACCESS", "access_mode": "disabled", "reason": "early_access_mode"}
 COMPATIBILITY_ENTITLEMENT_METADATA = {"source": "compatibility_foundation", "compatibility": True}
 
 
@@ -70,7 +73,21 @@ def active_entitlements(db: Session, customer_account_id: UUID, key: str, *, now
         .all()
         if entitlement_is_active(entitlement, now=now)
     ]
-    return sorted(entitlements, key=entitlement_priority)
+    active = sorted(entitlements, key=entitlement_priority)
+    if active or key == EARLY_ACCESS_ENTITLEMENT_KEY or settings.billing_mode != "disabled":
+        return active
+    early_access = [
+        entitlement
+        for entitlement in db.query(AccountEntitlement)
+        .filter(
+            AccountEntitlement.customer_account_id == customer_account_id,
+            AccountEntitlement.key == EARLY_ACCESS_ENTITLEMENT_KEY,
+        )
+        .all()
+        if entitlement_is_active(entitlement, now=now)
+        and (entitlement.metadata_json or {}).get("access_mode") == "disabled"
+    ]
+    return early_access[:1]
 
 
 def entitlement_priority(entitlement: AccountEntitlement) -> int:
@@ -79,6 +96,8 @@ def entitlement_priority(entitlement: AccountEntitlement) -> int:
         return 0
     if source == "MARKETING":
         return 1
+    if source == "EARLY_ACCESS":
+        return 2
     if (entitlement.metadata_json or {}).get("compatibility") is True:
         return 9
     return 5
@@ -95,6 +114,28 @@ def ensure_compatibility_events_entitlement(db: Session, customer_account_id: UU
         quantity=None,
         used_quantity=0,
         metadata=COMPATIBILITY_ENTITLEMENT_METADATA,
+    )
+
+
+def ensure_early_access_entitlement(db: Session, customer_account_id: UUID) -> AccountEntitlement:
+    existing = (
+        db.query(AccountEntitlement)
+        .filter(
+            AccountEntitlement.customer_account_id == customer_account_id,
+            AccountEntitlement.key == EARLY_ACCESS_ENTITLEMENT_KEY,
+            AccountEntitlement.status == "ACTIVE",
+        )
+        .order_by(AccountEntitlement.created_at.asc())
+        .first()
+    )
+    if existing:
+        return existing
+    return create_entitlement(
+        db,
+        customer_account_id,
+        EARLY_ACCESS_ENTITLEMENT_KEY,
+        quantity=None,
+        metadata=EARLY_ACCESS_ENTITLEMENT_METADATA,
     )
 
 

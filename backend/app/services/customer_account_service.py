@@ -9,7 +9,8 @@ from app.models.project_member import ProjectMember
 from app.models.project_settings import ProjectSettings
 from app.models.user import User
 from app.schemas.project import ProjectCreate
-from app.services.entitlement_service import EVENTS_ENTITLEMENT_KEY, assert_entitlement_allows_usage, consume_entitlement_usage
+from app.services.entitlement_service import EVENTS_ENTITLEMENT_KEY, assert_entitlement_allows_usage, consume_entitlement_usage, ensure_early_access_entitlement
+from app.core.config import settings
 
 
 def account_display_name(user: User) -> str:
@@ -22,6 +23,8 @@ def create_customer_account(db: Session, *, owner_user: User, name: str | None =
     db.add(account)
     db.flush()
     add_account_member(db, account.id, owner_user.id, role="OWNER")
+    if settings.billing_mode == "disabled":
+        ensure_early_access_entitlement(db, account.id)
     return account
 
 
@@ -72,6 +75,8 @@ def get_or_create_primary_account_for_user(db: Session, user: User) -> CustomerA
     rows = list_user_account_memberships(db, user.id)
     owner_accounts = [account for account, membership in rows if membership.role == "OWNER" and account.status in {"LEAD", "ACTIVE"}]
     if owner_accounts:
+        if settings.billing_mode == "disabled":
+            ensure_early_access_entitlement(db, owner_accounts[0].id)
         return owner_accounts[0]
     return create_customer_account(db, owner_user=user)
 
