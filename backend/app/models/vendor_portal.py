@@ -31,7 +31,7 @@ class VendorPortfolioItem(Base):
     vendor_user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("vendor_profiles.user_id"), index=True)
     title: Mapped[str] = mapped_column(String)
     image_url: Mapped[str] = mapped_column(Text)
-    caption: Mapped[str | None] = mapped_column(Text, nullable=True)
+    caption: Mapped[str | None] = mapped_column("description", Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
