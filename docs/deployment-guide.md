@@ -79,15 +79,13 @@ Top-level rewrites route backend API paths to the `backend` service and all othe
 | `WHATSAPP_CLOUD_API_TOKEN` | Production, Preview | Optional until WhatsApp Cloud API sending is enabled. |
 | `WHATSAPP_PHONE_NUMBER_ID` | Production, Preview | Optional until WhatsApp Cloud API sending is enabled. |
 | `NOTIFICATION_MAX_ATTEMPTS` | Production, Preview | Notification retry limit. |
+| `BILLING_MODE` | Production, Preview | `disabled` for Early Access without checkout, `sandbox` for provider testing, or `live` for paid billing. Defaults to `disabled`. Keep server-only. |
 | `CRON_SECRET` | Production | Server-only secret used by the scheduled subscription-expiry maintenance endpoint. Vercel Cron sends it as a bearer token. |
-| `PAYMENT_PROVIDER` | Production, Preview | Use `mock` only for controlled preview/QA without real money. Use `flutterwave` when Flutterwave credentials are ready. |
+| `PAYMENT_PROVIDER` | Production, Preview | Use `flutterwave` for the intended provider. Use `mock` only for controlled non-production QA. |
 | `FLUTTERWAVE_SECRET_KEY` | Production, Preview | Required only when `PAYMENT_PROVIDER=flutterwave`; keep server-only. |
 | `FLUTTERWAVE_PUBLIC_KEY` | Production, Preview | Flutterwave public key, used for provider setup/reference. |
 | `FLUTTERWAVE_WEBHOOK_SECRET` | Production, Preview | Required to verify Flutterwave webhook authenticity. |
 | `FLUTTERWAVE_BASE_URL` | Production, Preview | Usually `https://api.flutterwave.com/v3`. |
-| `MORZEPAY_API_KEY` | Production, Preview | Required only when `PAYMENT_PROVIDER=morzepay`; keep the `mp_test_` or `mp_live_` key server-only. |
-| `MORZEPAY_WEBHOOK_SECRET` | Production, Preview | Required only when `PAYMENT_PROVIDER=morzepay`; keep the `whsec_` signing secret server-only. |
-| `MORZEPAY_BASE_URL` | Production, Preview | Keep `https://morzepay.com/v1` unless Morzepay provides a different documented environment URL. |
 | `BILLING_CHECKOUT_REDIRECT_URL` | Production, Preview | Safe fallback frontend return URL after provider checkout, for example `<FRONTEND_URL>/billing`. The backend prefers the validated `X-Ellenor-Frontend-Origin` sent by the same-origin frontend, so an allowed preview/local session returns to its own origin. |
 | `NEXT_PUBLIC_API_BASE_URL` | Usually unset | Leave unset for Vercel Services same-origin routing. Set only if intentionally calling a separate backend origin. |
 
@@ -97,7 +95,7 @@ For Vercel deployments, configure one server-side database URL for the backend s
 
 ## 5. Billing Provider Setup
 
-Use `PAYMENT_PROVIDER=mock` for controlled QA before the Flutterwave account is ready. For email QA, use `EMAIL_PROVIDER=mock` in automated tests or a dedicated Gmail SMTP account outside production. Production rejects the mock email provider and fails readiness when Gmail or Resend credentials are missing.
+Use `BILLING_MODE=disabled` for Early Access before the Flutterwave account is ready. For provider QA, use `BILLING_MODE=sandbox` with Flutterwave test credentials. For email QA, use `EMAIL_PROVIDER=mock` in automated tests or a dedicated Gmail SMTP account outside production. Production rejects the mock email provider and fails readiness when Gmail or Resend credentials are missing.
 
 To activate Flutterwave later:
 
@@ -106,24 +104,10 @@ To activate Flutterwave later:
 3. Set the backend webhook URL to `/billing/webhooks/flutterwave`.
 4. Configure the Flutterwave webhook secret and set `FLUTTERWAVE_WEBHOOK_SECRET`.
 5. Set `BILLING_CHECKOUT_REDIRECT_URL` to the deployed billing page.
-6. Set `PAYMENT_PROVIDER=flutterwave`.
+6. Set `BILLING_MODE=sandbox` and `PAYMENT_PROVIDER=flutterwave`.
 7. Deploy or restart the backend.
 8. Run a controlled test transaction and verify subscription/entitlement activation.
-9. Switch to live credentials only after the controlled test succeeds.
-
-To activate Morzepay sandbox or production later:
-
-1. Create the Ellenor Events Morzepay account and enable test mode for QA.
-2. Create a server-only Morzepay API key with checkout and transaction-read permissions.
-3. Configure the public webhook URL as `/billing/webhooks/morzepay` in Morzepay Payment notifications.
-4. Copy the generated webhook signing secret into `MORZEPAY_WEBHOOK_SECRET`.
-5. Set `MORZEPAY_API_KEY` and keep `MORZEPAY_BASE_URL=https://morzepay.com/v1`.
-6. Set `PAYMENT_PROVIDER=morzepay` and `BILLING_CHECKOUT_REDIRECT_URL` to the deployed billing page.
-7. Deploy or restart the backend and send a Morzepay test webhook from the dashboard.
-8. Run a controlled sandbox checkout and verify subscription/entitlement activation from the webhook and server-side transaction lookup.
-9. Use a live key only after the sandbox flow succeeds and the webhook is confirmed.
-
-Morzepay credentials remain backend-only. The hosted checkout return URL does not activate access; the backend requires a valid signed webhook and server-side transaction verification. See the [Morzepay checkout API](https://morzepay.com/docs/api/create-checkout), [webhook verification guide](https://morzepay.com/docs/api/verify-webhooks), and [test mode guide](https://morzepay.com/docs/api/testing).
+9. Switch to `BILLING_MODE=live` with live credentials only after the controlled test succeeds.
 
 ## 6. CORS
 

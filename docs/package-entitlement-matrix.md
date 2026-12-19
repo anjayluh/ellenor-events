@@ -37,9 +37,9 @@ not define limits.
    separate `vendor_management` feature label. This is intentional until the
    commercial feature-gating policy is approved.
 2. A real external payment remains unverified in this increment because
-   Production is still correctly configured for Flutterwave without its
-   server-only credentials. The Morzepay Preview setup is available for QA,
-   but no new sandbox payment is claimed here.
+   Flutterwave sandbox credentials and webhook configuration are not yet
+   available. Early Access is the current operating mode; no new payment is
+   claimed here.
 
 ## Test evidence
 
@@ -47,7 +47,7 @@ not define limits.
   idempotent pending checkout reuse, signature verification, provider-side
   verification, amount/currency matching, activation, failed/pending behavior,
   and duplicate webhook handling.
-- Browser QA has confirmed the Morzepay sandbox configuration is recognized in
-  the QA Preview deployment. A real sandbox payment has not been claimed here;
-  the existing E2E account was not used to create another payment without an
-  explicit approval because it already has billing/event data.
+- Browser QA has not claimed a real provider payment. Flutterwave sandbox
+  credentials and webhook configuration remain an external prerequisite; the
+  existing E2E account was not used to create another payment without explicit
+  approval because it already has billing/event data.

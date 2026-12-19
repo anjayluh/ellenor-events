@@ -46,6 +46,7 @@ export function PackageCatalogPage() {
   if (!packages.length) return <StateBlock title="Packages coming soon" message="Ellenor Events packages are being prepared." />;
 
   const currentSubscription = activeSubscription(billing?.subscriptions ?? []);
+  const billingEnabled = packages[0]?.billing_enabled ?? false;
 
   async function startCheckout(price: PackagePrice) {
     setCheckoutStatus((current) => ({ ...current, [price.id]: "Preparing checkout..." }));
@@ -72,8 +73,9 @@ export function PackageCatalogPage() {
       <section className="hero compact">
         <p className="eyebrow">Packages</p>
         <h1>Choose the planning support that fits your event.</h1>
-        <p>Packages define the event capacity and planning tools available to your Ellenor Events account. Checkout always uses the package price selected from the backend catalog.</p>
+        <p>Packages define the event capacity and planning tools available to your Ellenor Events account. {billingEnabled ? "Checkout always uses the package price selected from the backend catalog." : "Paid subscriptions are being prepared while Early Access is open, so you can explore the options without checkout."}</p>
       </section>
+      {!billingEnabled ? <article className="panel attentionPanel" role="status"><p className="eyebrow">Early Access</p><h2>Use Ellenor Events while subscriptions are being prepared.</h2><p>You do not need to choose a package or enter payment details right now. Your event workspace will remain subject to the normal account and event permissions.</p></article> : null}
       <section className="grid threeColumns">
         {packages.map((catalogPackage) => (
           <article className="panel resourceCard" key={catalogPackage.id}>
@@ -90,7 +92,7 @@ export function PackageCatalogPage() {
               {catalogPackage.entitlement_grants.map((grant) => <li key={grant.id}>{describeGrant(grant)}</li>)}
             </ul>
             <div className="buttonRow compactButtons">
-              {!isAuthenticated && catalogPackage.prices.length ? (
+              {!billingEnabled ? <span className="badge">Available during Early Access</span> : !isAuthenticated && catalogPackage.prices.length ? (
                 <Link className="primaryButton" href="/login">Sign in to choose</Link>
               ) : catalogPackage.prices.length ? catalogPackage.prices.map((price) => (
                 <button className={activePackagePriceId === price.id ? "ghostButton" : "primaryButton"} data-icon={activePackagePriceId === price.id ? "✓" : "→"} disabled={activePackagePriceId === price.id || checkoutStatus[price.id] === "Preparing checkout..." || checkoutStatus[price.id] === "Redirecting to payment..."} key={price.id} type="button" onClick={() => void startCheckout(price)}>

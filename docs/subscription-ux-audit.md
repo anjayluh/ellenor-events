@@ -25,7 +25,7 @@ renewal path rather than being presented as active.
 ## Non-negotiable safety rules
 
 - Never activate a subscription from a provider redirect query alone.
-- Never expose Morzepay, Flutterwave, Supabase service-role or webhook secrets
+- Never expose payment-provider, Supabase service-role or webhook secrets
   to the browser.
 - Never clear the auth session merely because payment is pending, failed or
   cancelled.

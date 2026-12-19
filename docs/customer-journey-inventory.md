@@ -25,8 +25,7 @@ frontend pages, not on future product ideas.
    an incomplete subscription and initiated payment transaction, and asks the
    configured provider for a checkout session.
 4. The provider redirects to `/billing` with a provider/reference correlation.
-5. The provider webhook reaches `/billing/webhooks/flutterwave` or
-   `/billing/webhooks/morzepay`. The backend verifies the signature, retrieves
+5. The provider webhook reaches `/billing/webhooks/flutterwave`. The backend verifies the signature, retrieves
    the provider transaction, checks reference/amount/currency, then activates
    the subscription and its entitlements only for verified success.
 6. `/billing` reads `GET /billing/subscription` and presents the resulting

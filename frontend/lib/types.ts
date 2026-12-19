@@ -530,6 +530,8 @@ export type CatalogPackage = {
   metadata?: Record<string, unknown>;
   prices: PackagePrice[];
   entitlement_grants: PackageEntitlementGrant[];
+  billing_mode: "disabled" | "sandbox" | "live";
+  billing_enabled: boolean;
   created_at?: string;
   updated_at?: string | null;
 };
@@ -578,6 +580,9 @@ export type BillingOverview = {
   subscriptions: CustomerSubscription[];
   payments: PaymentTransaction[];
   reminders: SubscriptionReminder[];
+  billing_mode: "disabled" | "sandbox" | "live";
+  billing_enabled: boolean;
+  access_mode?: "EARLY_ACCESS" | null;
 };
 
 export type SubscriptionReminder = {
