@@ -241,6 +241,26 @@ def main() -> None:
         meeting_id = stable_id("meeting:wedding:committee")
         upsert(db, Meeting, meeting_id, project_id=wedding, type="PLANNING", title="Committee planning evening", agenda="Guest list, catering menu and transport", notes="Demo meeting record.", decisions_log="Keep the family seating list together.", status="scheduled", scheduled_time=now + timedelta(days=5), created_by=users["bride"], category="COMMITTEE", description="A short planning check-in.", location="Nabirye family home", start_at=now + timedelta(days=5), end_at=now + timedelta(days=5, hours=2), timezone="Africa/Kampala")
         upsert(db, Notification, stable_id("notification:wedding:chair"), project_id=wedding, recipient_user_id=users["chair"], recipient_contact=PERSONAS["chair"][2], channel="email", provider="mock", subject="A new planning update", body="The wedding committee has a new update to review.", status="prepared", provider_payload={"demo": True})
+
+        additional_demo_data = {
+            "introduction": ("Kampala Garden Events", "DECOR", 2800000, "Confirm family seating and introduction decor", "Achen family home, Mukono", "Auntie Rose"),
+            "birthday": ("Luwero Table Catering", "CATERING", 3600000, "Confirm birthday menu and cake timing", "Entebbe Botanical Gardens", "Sarah Nakato"),
+            "organiser_wedding": ("Lake Victoria Stories", "PHOTOGRAPHY", 5200000, "Shortlist photography and videography teams", "Wakiso wedding venue", "Doreen Namukasa"),
+        }
+        for project_key, (vendor_name, category, amount, task_title, location, guest_name) in additional_demo_data.items():
+            project_id = projects[project_key]
+            owner_key = PROJECTS[project_key][2]
+            vendor_id = stable_id(f"vendor:{project_key}:primary")
+            upsert(db, Vendor, vendor_id, project_id=project_id, name=vendor_name, category=category, contact_person=vendor_name, phone=f"+256 700 940 {list(additional_demo_data).index(project_key) + 1:03d}", email=f"demo.{project_key}.vendor@example.test", address=location, service_description=f"Demo {category.lower()} provider for a Ugandan {PROJECTS[project_key][0]}.", status="SHORTLISTED", notes="Demo provider — sample planning record.", event_day_contact=None)
+            category_id = stable_id(f"budget-category:{project_key}:planning")
+            upsert(db, ProjectBudgetCategory, category_id, project_id=project_id, name="Planning", description="Sample planning costs", sort_order=1)
+            upsert(db, ProjectBudgetItem, stable_id(f"budget-item:{project_key}:primary"), project_id=project_id, name=f"{vendor_name} booking", category_id=category_id, category=category, description="Demo financial planning record.", vendor_id=vendor_id, planned_amount=amount, committed_amount=amount, actual_amount=amount * 0.25, paid_amount=amount * 0.1, currency="UGX", due_date=PROJECTS[project_key][4] - timedelta(days=30), status="IN_PROGRESS", notes="Sample Ugandan planning figures.", created_by_user_id=users[owner_key])
+            start = now + timedelta(days=7 + list(additional_demo_data).index(project_key), hours=2)
+            upsert(db, ProjectTimelineItem, stable_id(f"timeline:{project_key}:primary"), project_id=project_id, title=task_title, description="Demo timeline item for the event walkthrough.", category=category, start_at=start, end_at=start + timedelta(hours=1), location=location, assignee_user_id=users[owner_key], created_by_user_id=users[owner_key], status="UPCOMING", notes="Sample schedule record.", sort_order=1)
+            upsert(db, Task, stable_id(f"task:{project_key}:primary"), project_id=project_id, title=task_title, description="Demo task for the event walkthrough.", assigned_to=users[owner_key], created_by_user_id=users[owner_key], status="IN_PROGRESS", priority="MEDIUM", category=category, due_date=PROJECTS[project_key][4] - timedelta(days=45))
+            guest_id = stable_id(f"guest:{project_key}:primary")
+            upsert(db, ProjectGuest, guest_id, project_id=project_id, first_name=guest_name.split()[0], last_name="Demo", display_name=guest_name, email=f"demo.{project_key}.guest@example.test", phone=f"+256 700 950 {list(additional_demo_data).index(project_key) + 1:03d}", category="Family", group_name="Demo guests", notes="Demo guest — no real invitation is sent.", invitation_status="NOT_SENT", rsvp_status="PENDING", rsvp_attendee_count=1)
+            upsert(db, ProjectCommunication, stable_id(f"communication:{project_key}:welcome"), project_id=project_id, author_user_id=users[owner_key], title="Planning notes for the team", body="This sample event is ready for a focused planning walkthrough.", communication_type="UPDATE", priority="NORMAL", audience_mode="ALL_MEMBERS", is_pinned=False, is_archived=False)
         db.commit()
         print(f"Seeded isolated demo ecosystem: {len(users)} personas, {len(projects)} projects, {len(vendors)} wedding vendors.")
 
