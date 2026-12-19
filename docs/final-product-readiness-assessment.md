@@ -16,12 +16,15 @@ without pretending that Flutterwave payments have succeeded.
   the repository-local build was blocked by filesystem permissions on
   `frontend/.next`.
 - Frontend smoke: passed from the writable validation copy.
-- Public production package page: physically inspected as a pre-deployment
-  baseline.
+- Public production package page: physically inspected before and after the
+  push; it still serves the pre-change baseline, so Early Access deployment is
+  not verified.
 
 ## Remaining gates
 
-1. Deploy the Early Access changes and physically retest registration, login,
+1. Authenticate the existing Vercel project (or allow its Git integration to
+   deploy `origin/main`), deploy the Early Access changes, and physically retest
+   registration, login,
    onboarding, event creation and logout.
 2. Obtain Flutterwave account access and complete sandbox payment verification.
 3. Create controlled fixtures for the remaining member, provider and admin
