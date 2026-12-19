@@ -42,7 +42,7 @@ const authNav = readFileSync(join(root, 'components/AuthNav.tsx'), 'utf8');
 assert.doesNotMatch(authNav, /href="\/meetings"|href="\/budget"|href="\/committee"|href="\/vendors"|href="\/invites"/, 'Global nav should not expose event-scoped sections without an event context');
 assert.doesNotMatch(authNav, /navPlaceholder/, 'Admin navigation should not render unless admin access is confirmed');
 assert.match(authNav, /billingEnabled/, 'Authenticated navigation should know whether billing is enabled');
-assert.match(authNav, /billingEnabled !== false/, 'Packages and Billing links should be hidden during Early Access');
+assert.match(authNav, /billingEnabled === true/, 'Packages and Billing links should render only after billing is confirmed enabled');
 
 const dashboard = readFileSync(join(root, 'components/CustomerDashboard.tsx'), 'utf8');
 assert.match(dashboard, /isEarlyAccess/, 'Customer dashboard should identify Early Access explicitly');
