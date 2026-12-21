@@ -168,7 +168,14 @@ def main() -> None:
         manifest["bride"] = args.owner_user_id
     now = datetime.now(timezone.utc)
     with SessionLocal() as db:
-        users = {key: seed_user(db, key, manifest, args.allow_unlinked_personas) for key in PERSONAS}
+        if existing_account_id:
+            owner_id = UUID(args.owner_user_id)
+            if db.get(User, owner_id) is None:
+                raise SystemExit(f"Owner user not found: {owner_id}")
+            users = {"bride": owner_id}
+            users.update({key: seed_user(db, key, manifest, args.allow_unlinked_personas) for key in PERSONAS if key != "bride"})
+        else:
+            users = {key: seed_user(db, key, manifest, args.allow_unlinked_personas) for key in PERSONAS}
         db.flush()
         accounts = {}
         if existing_account_id:
