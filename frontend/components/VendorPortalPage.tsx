@@ -7,6 +7,8 @@ import { StateBlock } from "./StateBlock";
 
 type VendorProfile = { user_id: string; business_name: string; category: string; contact_email?: string | null; contact_phone?: string | null; location?: string | null; bio?: string | null; payment_details?: string | null; status: string };
 type Portfolio = { id: string; title: string; image_url: string; caption?: string | null };
+type Service = { id: string; name: string; category: string; description?: string | null; price_amount: number; currency: string; price_unit: string; inclusions: string[]; exclusions: string[]; optional_extras: string[] };
+type ProviderPackage = { id: string; name: string; description?: string | null; price_amount: number; currency: string; price_unit: string; promotional_label?: string | null; service_ids: string[] };
 type Booking = { id: string; project_id: string; vendor_user_id: string; status: string; meeting_requested_at?: string | null; meeting_notes?: string | null; project_title?: string | null; event_date?: string | null };
 type Payment = { id: string; booking_id: string; amount: number; received_at?: string | null; payment_method?: string | null; payment_reference?: string | null; notes?: string | null };
 
@@ -20,9 +22,13 @@ export function VendorPortalPage() {
   const [profileForm, setProfileForm] = useState<ProfileForm>(emptyProfile);
   const [portfolio, setPortfolio] = useState<Portfolio[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [packages, setPackages] = useState<ProviderPackage[]>([]);
   const [payments, setPayments] = useState<Record<string, Payment[]>>({});
   const [portfolioForm, setPortfolioForm] = useState({ title: "", image_url: "", caption: "" });
   const [paymentForm, setPaymentForm] = useState({ booking_id: "", amount: "", received_at: "", payment_method: "mobile_money", payment_reference: "", notes: "" });
+  const [serviceForm, setServiceForm] = useState({ name: "", description: "", price_amount: "", price_unit: "PER_EVENT", inclusions: "", exclusions: "", optional_extras: "" });
+  const [packageForm, setPackageForm] = useState({ name: "", description: "", price_amount: "", inclusions: "", exclusions: "", optional_extras: "" });
   const [notice, setNotice] = useState("Create your vendor profile, showcase work, and track event bookings.");
   const [processing, setProcessing] = useState<string | null>(null);
 
@@ -39,9 +45,11 @@ export function VendorPortalPage() {
         bio: nextProfile.bio ?? "",
         payment_details: nextProfile.payment_details ?? ""
       });
-      const [nextPortfolio, nextBookings] = await Promise.all([apiGet<Portfolio[]>("/vendors/portal/portfolio"), apiGet<Booking[]>("/vendors/portal/bookings")]);
+      const [nextPortfolio, nextBookings, nextServices, nextPackages] = await Promise.all([apiGet<Portfolio[]>("/vendors/portal/portfolio"), apiGet<Booking[]>("/vendors/portal/bookings"), apiGet<Service[]>("/vendors/portal/services"), apiGet<ProviderPackage[]>("/vendors/portal/packages")]);
       setPortfolio(nextPortfolio);
       setBookings(nextBookings);
+      setServices(nextServices);
+      setPackages(nextPackages);
     } catch {
       setProfile(null);
     }
@@ -98,6 +106,40 @@ export function VendorPortalPage() {
       await loadPortal();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not add portfolio item.");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  const listValue = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
+
+  async function addService(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!serviceForm.name.trim() || Number(serviceForm.price_amount) < 0 || processing) return;
+    setProcessing("service");
+    try {
+      await apiPost<Service, Record<string, unknown>>("/vendors/portal/services", { name: serviceForm.name.trim(), category: profileForm.category.trim() || "OTHER", description: serviceForm.description.trim() || null, price_amount: Number(serviceForm.price_amount), currency: "UGX", price_unit: serviceForm.price_unit, inclusions: listValue(serviceForm.inclusions), exclusions: listValue(serviceForm.exclusions), optional_extras: listValue(serviceForm.optional_extras), is_active: true, sort_order: services.length });
+      setServiceForm({ name: "", description: "", price_amount: "", price_unit: "PER_EVENT", inclusions: "", exclusions: "", optional_extras: "" });
+      setNotice("Service added to your catalogue.");
+      await loadPortal();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not add service.");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
+  async function addPackage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!packageForm.name.trim() || Number(packageForm.price_amount) < 0 || processing) return;
+    setProcessing("package");
+    try {
+      await apiPost<ProviderPackage, Record<string, unknown>>("/vendors/portal/packages", { name: packageForm.name.trim(), description: packageForm.description.trim() || null, price_amount: Number(packageForm.price_amount), currency: "UGX", price_unit: "PACKAGE", inclusions: listValue(packageForm.inclusions), exclusions: listValue(packageForm.exclusions), optional_extras: listValue(packageForm.optional_extras), service_ids: services.map((service) => service.id), is_active: true, sort_order: packages.length });
+      setPackageForm({ name: "", description: "", price_amount: "", inclusions: "", exclusions: "", optional_extras: "" });
+      setNotice("Package added to your catalogue.");
+      await loadPortal();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not add package.");
     } finally {
       setProcessing(null);
     }
@@ -178,6 +220,10 @@ export function VendorPortalPage() {
         <article className="panel actionPanel"><p className="eyebrow">Portfolio</p><h2>Add work photos</h2><form className="stack" onSubmit={addPortfolio}><label className="formField">Title<input value={portfolioForm.title} onChange={(event) => setPortfolioForm((current) => ({ ...current, title: event.target.value }))} /></label><label className="formField">Image URL<input value={portfolioForm.image_url} onChange={(event) => setPortfolioForm((current) => ({ ...current, image_url: event.target.value }))} placeholder="https://..." /><span className="helperText">Use a public image URL from free storage.</span></label><label className="formField">Caption<input value={portfolioForm.caption} onChange={(event) => setPortfolioForm((current) => ({ ...current, caption: event.target.value }))} /></label><button className="primaryButton" data-icon="+" disabled={!portfolioValid} type="submit">{processing === "portfolio" ? "Adding..." : "Add photo"}</button></form></article>
       </section>
       <section className="grid threeColumns">{portfolio.map((item) => <article className="panel resourceCard" key={item.id}><div aria-label={item.title} className="portfolioImage imagePreview" role="img" style={{ backgroundImage: `url(${item.image_url})` }} /><h2>{item.title}</h2><p>{item.caption}</p><button className="ghostButton danger" data-icon="−" disabled={Boolean(processing)} type="button" onClick={() => void deletePortfolio(item.id)}>Delete</button></article>)}</section>
+      <section className="grid twoColumns">
+        <article className="panel actionPanel"><p className="eyebrow">Services</p><h2>Build your service catalogue</h2><form className="stack" onSubmit={(event) => void addService(event)}><label className="formField">Service name<input value={serviceForm.name} onChange={(event) => setServiceForm((current) => ({ ...current, name: event.target.value }))} required /></label><label className="formField">Description<textarea value={serviceForm.description} onChange={(event) => setServiceForm((current) => ({ ...current, description: event.target.value }))} rows={3} /></label><div className="grid twoColumns compactGrid"><label className="formField">Price<input type="number" min="0" value={serviceForm.price_amount} onChange={(event) => setServiceForm((current) => ({ ...current, price_amount: event.target.value }))} required /></label><label className="formField">Price unit<select value={serviceForm.price_unit} onChange={(event) => setServiceForm((current) => ({ ...current, price_unit: event.target.value }))}><option value="PER_EVENT">Per event</option><option value="PER_PERSON">Per person</option><option value="PER_ITEM">Per item</option><option value="PER_DAY">Per day</option><option value="PACKAGE">Package</option></select></label></div><label className="formField">Included, separated by commas<input value={serviceForm.inclusions} onChange={(event) => setServiceForm((current) => ({ ...current, inclusions: event.target.value }))} /></label><label className="formField">Optional extras<input value={serviceForm.optional_extras} onChange={(event) => setServiceForm((current) => ({ ...current, optional_extras: event.target.value }))} /></label><label className="formField">Not included<input value={serviceForm.exclusions} onChange={(event) => setServiceForm((current) => ({ ...current, exclusions: event.target.value }))} /></label><button className="primaryButton" type="submit" disabled={processing === "service"}>{processing === "service" ? "Adding..." : "Add service"}</button></form><div className="stack">{services.map((service) => <p key={service.id}><strong>{service.name}</strong> · UGX {Number(service.price_amount).toLocaleString()} {service.price_unit}</p>)}</div></article>
+        <article className="panel actionPanel"><p className="eyebrow">Packages</p><h2>Bundle your services</h2><form className="stack" onSubmit={(event) => void addPackage(event)}><label className="formField">Package name<input value={packageForm.name} onChange={(event) => setPackageForm((current) => ({ ...current, name: event.target.value }))} required /></label><label className="formField">Description<textarea value={packageForm.description} onChange={(event) => setPackageForm((current) => ({ ...current, description: event.target.value }))} rows={3} /></label><label className="formField">Package price<input type="number" min="0" value={packageForm.price_amount} onChange={(event) => setPackageForm((current) => ({ ...current, price_amount: event.target.value }))} required /></label><label className="formField">Included, separated by commas<input value={packageForm.inclusions} onChange={(event) => setPackageForm((current) => ({ ...current, inclusions: event.target.value }))} /></label><label className="formField">Optional extras<input value={packageForm.optional_extras} onChange={(event) => setPackageForm((current) => ({ ...current, optional_extras: event.target.value }))} /></label><label className="formField">Not included<input value={packageForm.exclusions} onChange={(event) => setPackageForm((current) => ({ ...current, exclusions: event.target.value }))} /></label><button className="primaryButton" type="submit" disabled={processing === "package" || !services.length}>{processing === "package" ? "Adding..." : "Add package"}</button>{!services.length ? <span className="helperText">Add at least one service before creating a package.</span> : null}</form><div className="stack">{packages.map((item) => <p key={item.id}><strong>{item.name}</strong> · UGX {Number(item.price_amount).toLocaleString()}</p>)}</div></article>
+      </section>
       <section className="grid twoColumns">
         <article className="panel tablePanel"><p className="eyebrow">Bookings</p><h2>Events that booked you</h2><div className="tableScroller"><table className="dataTable"><thead><tr><th>Event</th><th>Status</th><th>Meeting</th><th>Calendar</th><th>Payments</th></tr></thead><tbody>{bookings.map((booking) => <tr key={booking.id}><td>{booking.project_title ?? "Event"}<small>{booking.event_date ?? "Date not set"}</small></td><td>{booking.status.replaceAll("_", " ")}</td><td>{booking.meeting_requested_at ? new Date(booking.meeting_requested_at).toLocaleString() : "Not scheduled"}<small>{booking.meeting_notes}</small></td><td><button className="ghostButton" disabled={!booking.meeting_requested_at || Boolean(processing)} type="button" onClick={() => void downloadCalendar(booking.id)}>{processing === `calendar-${booking.id}` ? "Preparing..." : "Add to calendar"}</button></td><td><button className="ghostButton" data-icon="▦" type="button" onClick={() => { setPaymentForm((current) => ({ ...current, booking_id: booking.id })); void loadPayments(booking.id); }}>Payments</button></td></tr>)}</tbody></table></div></article>
         <article className="panel actionPanel"><p className="eyebrow">Payments</p><h2>Record received payment</h2><form className="stack" onSubmit={recordPayment}><label className="formField">Booking<select value={paymentForm.booking_id} onChange={(event) => setPaymentForm((current) => ({ ...current, booking_id: event.target.value }))}><option value="">Choose booking</option>{bookings.map((booking) => <option key={booking.id} value={booking.id}>{booking.project_id} · {booking.status}</option>)}</select></label><label className="formField">Amount<input inputMode="numeric" value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} /></label><label className="formField">Received date<input type="date" value={paymentForm.received_at} onChange={(event) => setPaymentForm((current) => ({ ...current, received_at: event.target.value }))} /></label><label className="formField">Method<input value={paymentForm.payment_method} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_method: event.target.value }))} /></label><label className="formField">Reference<input value={paymentForm.payment_reference} onChange={(event) => setPaymentForm((current) => ({ ...current, payment_reference: event.target.value }))} /></label><button className="primaryButton" data-icon="+" disabled={!paymentValid} type="submit">{processing === "payment" ? "Recording..." : "Record payment"}</button></form>{paymentForm.booking_id && payments[paymentForm.booking_id]?.map((payment) => <p key={payment.id}>{money(payment.amount)} · {payment.payment_method ?? "method not set"}</p>)}</article>
