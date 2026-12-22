@@ -90,23 +90,24 @@ export function CustomerDashboard() {
       <>
         <section className="hero landingHero">
           <div className="landingCopy">
-            <p className="eyebrow">Ellenor Events · Early Access</p>
-            <h1>Plan the moments that matter.</h1>
-            <p>One calm place for your event, your people, and every detail that brings the day together. Early Access is open while paid subscriptions are being prepared.</p>
+            <p className="eyebrow">Ellenor Events · Kampala and beyond</p>
+            <h1>Plan beautifully. Gather intentionally.</h1>
+            <p>From a church wedding in Kampala to a traditional introduction in Wakiso, keep the people, choices and moments of your celebration together in one calm workspace.</p>
           </div>
           <div className="landingAside" aria-label="Ellenor Events principles">
-            <span><strong>01</strong> Your event, clearly organised</span>
-            <span><strong>02</strong> The right details, shared privately</span>
-            <span><strong>03</strong> A calmer way to plan together</span>
+            <span><strong>01</strong> Bring your event into focus</span>
+            <span><strong>02</strong> Invite the people who matter</span>
+            <span><strong>03</strong> Make each decision with care</span>
           </div>
           <div className="buttonRow">
             <Link className="primaryButton" href="/register">Create your account</Link>
             <Link className="secondaryButton" href="/login">Sign in</Link>
           </div>
         </section>
-        <section className="grid twoColumns">
-          <StateBlock title="Sign in to view your events" message="Your customer account, events, billing, and planning details stay private until you sign in." />
-          <StateBlock title="Choose a package when ready" message="Packages show the planning capacity available for an Ellenor Events account." />
+        <section className="grid threeColumns landingPrinciples">
+          <article className="panel landingFeature"><span className="landingFeatureNumber">01</span><h2>One clear workspace</h2><p>Guests, tasks, vendors, budget and timeline stay connected to the event they belong to.</p></article>
+          <article className="panel landingFeature"><span className="landingFeatureNumber">02</span><h2>Planning together</h2><p>Share the right details with your partner, committee and trusted planning team.</p></article>
+          <article className="panel landingFeature"><span className="landingFeatureNumber">03</span><h2>Made for real celebrations</h2><p>Plan church weddings, introductions, family gatherings and the traditions that make your event yours.</p></article>
         </section>
       </>
     );

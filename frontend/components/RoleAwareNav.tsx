@@ -95,7 +95,7 @@ export function RoleAwareNav({ role, projectId }: { role: ProjectRole; projectId
   };
 
   return (
-    <nav className="tabNav" aria-label="Event dashboard sections">
+    <nav className="tabNav eventWorkspaceNav" aria-label="Event dashboard sections">
       {roleLinks[role].map((link) => (
         <Link href={hrefFor(link.href)} key={link.href}><Icon name={icons[link.label] ?? "file"} size={16} />{link.label}</Link>
       ))}
