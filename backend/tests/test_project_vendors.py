@@ -1,11 +1,12 @@
 from uuid import UUID
 
 from sqlalchemy.orm import Session
+from app.core.config import settings
 
 from app.models.budget import ProjectBudgetItem
 from app.models.project_member import ProjectMember
 from app.models.vendor import Vendor
-from app.services.entitlement_service import create_entitlement
+from app.services.entitlement_service import create_entitlement, ensure_early_access_entitlement
 
 from conftest import auth_headers, create_project_with_member, create_user
 
@@ -126,6 +127,23 @@ def test_vendor_creation_requires_vendor_entitlement(client, db_session: Session
 
     assert response.status_code == 402
     assert response.json()["detail"]["code"] == "VENDOR_ENTITLEMENT_REQUIRED"
+
+
+def test_vendor_creation_honors_existing_early_access_grant_only_when_billing_is_disabled(client, db_session: Session, monkeypatch):
+    owner = create_user(db_session, name="Owner")
+    project = create_project_with_member(db_session, owner, title="Early Access Wedding")
+    monkeypatch.setattr(settings, "billing_mode", "disabled")
+    ensure_early_access_entitlement(db_session, project.customer_account_id)
+    db_session.commit()
+
+    def add_vendor(name):
+        return client.post(f"/projects/{project.id}/vendors", headers=auth_headers(owner), json={"name": name, "category": "DECOR"})
+
+    created = add_vendor("Early Access Decor")
+    assert created.status_code == 200
+    assert created.json()["name"] == "Early Access Decor"
+    monkeypatch.setattr(settings, "billing_mode", "sandbox")
+    assert add_vendor("Paid Mode Decor").status_code == 402
 
 
 def test_vendor_creation_rejects_exhausted_entitlement(client, db_session: Session):

@@ -21,7 +21,7 @@ from app.schemas.vendor import (
     VendorUpdate,
     VendorUsageRead,
 )
-from app.services.entitlement_service import active_entitlements, entitlement_is_active, entitlement_priority
+from app.services.entitlement_service import EARLY_ACCESS_ENTITLEMENT_KEY, active_entitlements, entitlement_is_active, entitlement_priority
 from app.services.project_budget_service import normalize_money, outstanding_amount
 
 VENDORS_PER_EVENT_ENTITLEMENT_KEY = "vendors_per_event"
@@ -131,6 +131,11 @@ def vendor_usage(db: Session, project: Project) -> VendorUsageRead:
 def assert_vendor_capacity(db: Session, project: Project) -> None:
     project_or_404(db, project.id, lock=True)
     entitlements = active_vendor_entitlements_for_update(db, project.customer_account_id)
+    if not entitlements and any(
+        entitlement.key == EARLY_ACCESS_ENTITLEMENT_KEY
+        for entitlement in active_entitlements(db, project.customer_account_id, VENDORS_PER_EVENT_ENTITLEMENT_KEY)
+    ):
+        return
     if not entitlements:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,

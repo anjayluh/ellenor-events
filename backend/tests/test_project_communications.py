@@ -42,6 +42,7 @@ def test_communications_create_list_summary_read_and_archive(client, db_session:
     created = client.post(f"/projects/{project.id}/communications", headers=auth_headers(owner), json=create_payload())
     assert created.status_code == 200
     communication = created.json()
+    assert communication["published_at"] == communication["created_at"] == communication["updated_at"]
     assert communication["is_read"] is False
     assert communication["author_name"] == "Owner"
     assert communication["recipient_count"] == 3

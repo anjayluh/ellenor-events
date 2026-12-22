@@ -43,6 +43,12 @@ function userFacingMessage(status: number, detail: unknown): string {
   if (normalized.includes("password reset emails are temporarily unavailable")) {
     return "Password reset emails are temporarily unavailable. Please try again in a few minutes. If the email still does not arrive, contact Ellenor Events support.";
   }
+  if (normalized === "private document storage is not configured") {
+    return "File storage hasn’t been set up yet. No file was saved. Contact Ellenor Events support.";
+  }
+  if (normalized === "document storage is unavailable" || normalized === "document upload was not accepted by storage") {
+    return "We couldn’t save your file right now. Try uploading it again in a few minutes.";
+  }
   if (normalized.includes("checkout is not configured") || normalized.includes("payment service is not configured")) {
     return "Checkout is not available yet because payment service setup is incomplete. Your account has not been charged. Please contact Ellenor Events support.";
   }

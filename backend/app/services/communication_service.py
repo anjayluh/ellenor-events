@@ -219,6 +219,7 @@ def validate_recipients(db: Session, project_id: UUID, payload: CommunicationCre
 
 def create_communication(db: Session, project_id: UUID, author_user_id: UUID, payload: CommunicationCreate) -> ProjectCommunication:
     recipients = validate_recipients(db, project_id, payload)
+    published_at = now_utc()
     communication = ProjectCommunication(
         project_id=project_id,
         author_user_id=author_user_id,
@@ -228,6 +229,9 @@ def create_communication(db: Session, project_id: UUID, author_user_id: UUID, pa
         priority=payload.priority,
         audience_mode=payload.audience_mode,
         expires_at=payload.expires_at,
+        published_at=published_at,
+        created_at=published_at,
+        updated_at=published_at,
     )
     db.add(communication)
     db.flush()
