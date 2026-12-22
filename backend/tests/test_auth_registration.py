@@ -5,8 +5,28 @@ from starlette.requests import Request
 from uuid import UUID
 
 from app.api.auth import request_origin
-from app.schemas.auth import PasswordResetRequest, RegisterRequest
-from app.services.auth_service import refresh_supabase_session, register_with_supabase_password, request_supabase_password_reset
+from app.schemas.auth import LoginRequest, PasswordResetRequest, RegisterRequest
+from app.services.auth_service import login_with_supabase_password, refresh_supabase_session, register_with_supabase_password, request_supabase_password_reset
+
+
+@pytest.mark.parametrize(("provider_status", "code", "expected_status"), [
+    (400, "invalid_credentials", 401),
+    (400, "email_not_confirmed", 403),
+    (429, "over_request_rate_limit", 429),
+    (401, "invalid_api_key", 503),
+    (500, "unexpected_failure", 503),
+])
+def test_password_login_distinguishes_account_errors_from_provider_failures(db_session, monkeypatch, provider_status, code, expected_status):
+    request = httpx.Request("POST", "https://auth.example.org/token")
+    response = httpx.Response(provider_status, json={"error_code": code}, request=request)
+    monkeypatch.setattr("app.services.auth_service.supabase_auth_url", lambda _: str(request.url))
+    monkeypatch.setattr("app.services.auth_service.supabase_auth_headers", lambda: {})
+    monkeypatch.setattr("app.services.auth_service.httpx.post", lambda *args, **kwargs: response)
+
+    with pytest.raises(HTTPException) as error:
+        login_with_supabase_password(db_session, LoginRequest(email="qa@example.org", password="test-password"))
+
+    assert error.value.status_code == expected_status
 
 
 def test_request_origin_uses_forwarded_host_when_browser_origin_is_missing():

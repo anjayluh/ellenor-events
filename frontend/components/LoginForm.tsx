@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiPost } from "../lib/api";
+import { ApiError, apiPost } from "../lib/api";
 import { saveSession } from "../lib/session";
 import type { AuthMessage, AuthToken } from "../lib/types";
 import { Icon } from "./Icon";
@@ -84,7 +84,11 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
       setMessage(`Signed in as ${result.user.name ?? result.user.email}. Taking you to your workspace...`);
       router.replace(result.user.account_type === "SERVICE_PROVIDER" ? "/vendor-portal" : "/");
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "We could not complete that step. Please check your details and try again.";
+      const errorMessage = mode === "login" && error instanceof ApiError && error.status === 0
+        ? "We couldn’t reach the Ellenor Events sign-in service. Try again in a moment."
+        : mode === "login" && error instanceof ApiError && error.status >= 500
+          ? "Sign-in is temporarily unavailable. Please try again in a few minutes."
+          : error instanceof Error ? error.message : "We could not complete that step. Please try again.";
       const normalizedErrorMessage = errorMessage.toLowerCase();
       if (mode === "register" && (normalizedErrorMessage.includes("already confirmed") || normalizedErrorMessage.includes("confirmed ellenor events account"))) {
         setConfirmation({ email, kind: "existing" });
@@ -228,7 +232,7 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
             <>
               <p className="eyebrow">Email confirmation needed</p>
               <h2>Check your inbox before signing in.</h2>
-              <p>Open the confirmation email sent to <strong>{confirmation.email}</strong>, select the link, then return here to sign in.</p>
+              <p>Check <strong>{confirmation.email}</strong> for your confirmation link, including spam or junk. If you can’t find it, request a new email below.</p>
               <button className="secondaryButton light" type="button" disabled={isSubmitting} onClick={() => void resendConfirmation(confirmation.email)}>Send confirmation email again</button>
             </>
           ) : (

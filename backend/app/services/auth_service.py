@@ -299,9 +299,16 @@ def login_with_supabase_password(db: Session, payload: LoginRequest) -> tuple[st
         except ValueError:
             error_detail = {}
         error_message = str(error_detail.get("msg") or error_detail.get("message") or "")
-        if "not confirmed" in error_message.lower():
+        error_code = error_detail.get("error_code") or error_detail.get("code")
+        if error_code == "email_not_confirmed" or "not confirmed" in error_message.lower():
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Email address is not confirmed") from exc
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password") from exc
+        provider_status = exc.response.status_code
+        if provider_status == 429:
+            raise HTTPException(status_code=429, detail="Too many sign-in attempts. Wait a few minutes before trying again.") from exc
+        if error_code == "invalid_credentials" or "invalid login credentials" in error_message.lower():
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password") from exc
+        logger.warning("auth_password_provider_rejected status=%s", provider_status)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sign-in is temporarily unavailable. Please try again in a few minutes.") from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Supabase Auth is unavailable") from exc
 

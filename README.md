@@ -43,6 +43,8 @@ API docs: <http://127.0.0.1:8000/docs>
 
 ## Frontend Quick Start
 
+Keep the FastAPI server running in a separate terminal. A frontend-only preview will render public pages, but account actions such as sign-in and registration need the API on port 8000. If you use a frontend port other than 3000, set the backend's `FRONTEND_URL` to the preview's exact origin before starting FastAPI.
+
 ```bash
 cd frontend
 npm install
