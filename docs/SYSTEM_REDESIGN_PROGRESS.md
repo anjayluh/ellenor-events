@@ -23,6 +23,7 @@ Transform the platform into a coherent Ugandan event-planning workspace and prov
 - Replaced the repeated event tab strip with a persistent contextual workspace sidebar.
 - Removed the repeated large module hero treatment at the shared compact-hero source.
 - Added a shared purple, gold, warm-neutral visual system and locally grounded landing copy.
+- Added public About, Services, Contact, FAQ, Privacy and Terms routes with a consistent public footer.
 
 ## Current route inventory
 
@@ -35,11 +36,11 @@ Transform the platform into a coherent Ugandan event-planning workspace and prov
 
 - The new shell is implemented for authenticated pages, but each planning module still has its own existing interaction layout and needs a visual/UX pass.
 - Provider imagery currently uses seeded sample URLs rather than durable generated storage assets.
-- Public content pages such as About, Services, Contact, FAQ, Terms and Privacy are not yet separate routes.
+- Public content routes are implemented locally and pushed, but are awaiting the production deployment to serve them.
 
 ## Outstanding work
 
-- Complete public website information architecture and legal/contact pages.
+- Complete richer public homepage sections and verify the public pages physically after Vercel deploys the latest commit.
 - Refine each event module into the shared workspace patterns.
 - Finish provider profile/social/portfolio management where supported by the existing schema.
 - Audit admin/staff navigation and operational workflows.
@@ -55,4 +56,4 @@ Transform the platform into a coherent Ugandan event-planning workspace and prov
 
 ## Deployment status
 
-Commits `18bd6dc`, `308dd6e`, `434e14b` and `c3ff957` are pushed to `origin/main`. The production marketplace was still serving the prior deployment when last checked; the new provider-detail route returned `404`.
+Commits `18bd6dc`, `308dd6e`, `434e14b`, `c3ff957`, `eb95dde`, `dd064d9` and `e1683e6` are pushed to `origin/main`. The provider-detail route now returns `200`, but production still returns `404` for `/about`, `/services`, `/contact`, `/faq`, `/privacy` and `/terms`, so Vercel is not yet serving the latest public-route deployment.
