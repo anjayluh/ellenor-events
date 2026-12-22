@@ -23,6 +23,7 @@ from app.models.timeline import ProjectTimelineItem
 from app.models.testimonial import Testimonial
 from app.models.user import User
 from app.models.vendor import Vendor
+from app.models.vendor_catalog import VendorEnquiry, VendorMedia, VendorPackage, VendorPackageService, VendorService
 from app.models.vendor_portal import VendorBooking, VendorPayment, VendorPortfolioItem, VendorProfile
 
 __all__ = [
@@ -75,6 +76,11 @@ __all__ = [
     "Testimonial",
     "User",
     "Vendor",
+    "VendorEnquiry",
+    "VendorMedia",
+    "VendorPackage",
+    "VendorPackageService",
+    "VendorService",
     "VendorBooking",
     "VendorPayment",
     "VendorPortfolioItem",

@@ -132,6 +132,88 @@ def test_vendor_profile_marketplace_booking_and_payments(client, db_session: Ses
     assert payment.json()["amount"] == 500000
 
 
+def test_vendor_catalogue_detail_and_enquiry_flow_is_scoped(client, db_session: Session):
+    owner = create_user(db_session, name="Owner")
+    provider = create_user(db_session, name="Provider", email="catalogue-provider@example.com")
+    outsider = create_user(db_session, name="Outsider")
+    stranger = create_user(db_session, name="Stranger")
+    provider.account_type = "SERVICE_PROVIDER"
+    project = create_project_with_member(db_session, owner, title="Catalogue Wedding")
+    other_project = create_project_with_member(db_session, outsider, title="Other Wedding")
+    db_session.commit()
+
+    profile = client.put(
+        "/vendors/portal/profile",
+        headers=auth_headers(provider),
+        json={"business_name": "Mirembe Bridal Studio", "category": "makeup", "bio": "Bridal beauty"},
+    )
+    assert profile.status_code == 200
+
+    service = client.post(
+        "/vendors/portal/services",
+        headers=auth_headers(provider),
+        json={
+            "name": "Bridal makeup",
+            "category": "MAKEUP",
+            "description": "Long-wear bridal look",
+            "price_amount": 280000,
+            "price_unit": "PER_PERSON",
+            "inclusions": ["Lashes", "Touch-up kit"],
+        },
+    )
+    assert service.status_code == 200
+
+    package = client.post(
+        "/vendors/portal/packages",
+        headers=auth_headers(provider),
+        json={
+            "name": "Bride and bridal party",
+            "price_amount": 950000,
+            "inclusions": ["Bridal makeup", "Four attendants"],
+            "service_ids": [service.json()["id"]],
+        },
+    )
+    assert package.status_code == 200
+    assert package.json()["service_ids"] == [service.json()["id"]]
+
+    detail = client.get(f"/vendors/marketplace/{provider.id}")
+    assert detail.status_code == 200
+    assert detail.json()["services"][0]["name"] == "Bridal makeup"
+    assert detail.json()["packages"][0]["price_amount"] == "950000.00"
+
+    enquiry = client.post(
+        f"/vendors/projects/{project.id}/enquiries",
+        headers=auth_headers(owner),
+        json={
+            "vendor_user_id": str(provider.id),
+            "service_id": service.json()["id"],
+            "package_id": package.json()["id"],
+            "subject": "Wedding quotation",
+            "message": "Please share availability for our wedding date.",
+        },
+    )
+    assert enquiry.status_code == 200
+
+    provider_enquiries = client.get("/vendors/portal/enquiries", headers=auth_headers(provider))
+    assert provider_enquiries.status_code == 200
+    assert provider_enquiries.json()[0]["project_id"] == str(project.id)
+
+    response = client.patch(
+        f"/vendors/portal/enquiries/{enquiry.json()['id']}",
+        headers=auth_headers(provider),
+        json={"status": "QUOTED", "quote_amount": 850000, "quote_notes": "Available with a travel supplement."},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "QUOTED"
+
+    outsider_enquiry = client.post(
+        f"/vendors/projects/{other_project.id}/enquiries",
+        headers=auth_headers(stranger),
+        json={"vendor_user_id": str(provider.id), "subject": "Private", "message": "This should not be accepted."},
+    )
+    assert outsider_enquiry.status_code == 403
+
+
 def test_budget_line_items_expose_tabular_payment_totals(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     project = create_project_with_member(db_session, owner, title="Budget Table Wedding")

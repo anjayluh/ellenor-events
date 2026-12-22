@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import CurrentUser, get_current_user, get_project_membership, membership_role
 from app.core.permissions import VENDORS_MANAGE_PERMISSION, PROJECT_ADMIN_ROLES, require_permission
 from app.db.session import get_db
+from app.models.vendor_catalog import VendorEnquiry, VendorMedia, VendorPackage, VendorPackageService, VendorService
 from app.models.vendor_portal import VendorBooking, VendorPayment, VendorPortfolioItem, VendorProfile
 from app.models.project import Project
 from app.models.user import User
@@ -22,6 +23,19 @@ from app.schemas.vendor_portal import (
     VendorProfilePublicRead,
     VendorProfileRead,
     VendorProfileUpsert,
+)
+from app.schemas.vendor_catalog import (
+    VendorEnquiryCreate,
+    VendorEnquiryRead,
+    VendorEnquiryResponse,
+    VendorMarketplaceDetailRead,
+    VendorMediaRead,
+    VendorPackageCreate,
+    VendorPackageRead,
+    VendorPackageUpdate,
+    VendorServiceCreate,
+    VendorServiceRead,
+    VendorServiceUpdate,
 )
 from app.services.audit_service import write_audit_log
 
@@ -57,6 +71,61 @@ def get_active_provider_profile_or_404(db: Session, user_id: UUID) -> VendorProf
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor profile not found")
     return profile
+
+
+def serialize_service(service: VendorService) -> VendorServiceRead:
+    return VendorServiceRead.model_validate(service)
+
+
+def serialize_package(db: Session, package: VendorPackage) -> VendorPackageRead:
+    service_ids = [row.service_id for row in db.query(VendorPackageService).filter(VendorPackageService.package_id == package.id).all()]
+    return VendorPackageRead.model_validate({
+        "id": package.id,
+        "vendor_user_id": package.vendor_user_id,
+        "name": package.name,
+        "description": package.description,
+        "price_amount": package.price_amount,
+        "currency": package.currency,
+        "price_unit": package.price_unit,
+        "inclusions": package.inclusions,
+        "exclusions": package.exclusions,
+        "optional_extras": package.optional_extras,
+        "promotional_label": package.promotional_label,
+        "image_url": package.image_url,
+        "is_active": package.is_active,
+        "sort_order": package.sort_order,
+        "service_ids": service_ids,
+        "created_at": package.created_at,
+        "updated_at": package.updated_at,
+    })
+
+
+def serialize_marketplace_detail(db: Session, profile: VendorProfile) -> VendorMarketplaceDetailRead:
+    services = db.query(VendorService).filter(VendorService.vendor_user_id == profile.user_id, VendorService.is_active.is_(True)).order_by(VendorService.sort_order, VendorService.name).all()
+    packages = db.query(VendorPackage).filter(VendorPackage.vendor_user_id == profile.user_id, VendorPackage.is_active.is_(True)).order_by(VendorPackage.sort_order, VendorPackage.name).all()
+    media = db.query(VendorMedia).filter(VendorMedia.vendor_user_id == profile.user_id, VendorMedia.is_public.is_(True)).order_by(VendorMedia.sort_order, VendorMedia.created_at.desc()).all()
+    portfolio = db.query(VendorPortfolioItem).filter(VendorPortfolioItem.vendor_user_id == profile.user_id).order_by(VendorPortfolioItem.created_at.desc()).all()
+    return VendorMarketplaceDetailRead.model_validate({
+        "user_id": profile.user_id,
+        "business_name": profile.business_name,
+        "category": profile.category,
+        "contact_email": profile.contact_email,
+        "contact_phone": profile.contact_phone,
+        "location": profile.location,
+        "bio": profile.bio,
+        "status": profile.status,
+        "portfolio": [{"id": item.id, "vendor_user_id": item.vendor_user_id, "title": item.title, "image_url": item.image_url, "caption": item.caption} for item in portfolio],
+        "media": [VendorMediaRead.model_validate(item) for item in media],
+        "services": [serialize_service(item) for item in services],
+        "packages": [serialize_package(db, item) for item in packages],
+    })
+
+
+def get_enquiry_or_404(db: Session, enquiry_id: UUID) -> VendorEnquiry:
+    enquiry = db.query(VendorEnquiry).filter(VendorEnquiry.id == enquiry_id).first()
+    if not enquiry:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor enquiry not found")
+    return enquiry
 
 
 def get_booking_or_404(db: Session, booking_id: UUID) -> VendorBooking:
@@ -126,13 +195,201 @@ def list_vendor_marketplace(category: str | None = None, db: Session = Depends(g
     query = db.query(VendorProfile).join(User, User.id == VendorProfile.user_id).filter(VendorProfile.status == "active", User.account_type == "SERVICE_PROVIDER", User.status == "ACTIVE", User.deleted_at.is_(None))
     if category:
         query = query.filter(VendorProfile.category == category)
-    return query.order_by(VendorProfile.business_name.asc()).all()
+    profiles = query.order_by(VendorProfile.business_name.asc()).all()
+    return [
+        VendorProfilePublicRead.model_validate({
+            "user_id": profile.user_id,
+            "business_name": profile.business_name,
+            "category": profile.category,
+            "contact_email": profile.contact_email,
+            "contact_phone": profile.contact_phone,
+            "location": profile.location,
+            "bio": profile.bio,
+            "status": profile.status,
+            "cover_image_url": db.query(VendorMedia.media_url)
+            .filter(
+                VendorMedia.vendor_user_id == profile.user_id,
+                VendorMedia.is_public.is_(True),
+                VendorMedia.media_kind.in_(["COVER", "PROFILE"]),
+            )
+            .order_by(VendorMedia.sort_order, VendorMedia.created_at.desc())
+            .scalar(),
+        })
+        for profile in profiles
+    ]
+
+
+@router.get("/marketplace/{vendor_user_id}", response_model=VendorMarketplaceDetailRead)
+def vendor_marketplace_detail(vendor_user_id: UUID, db: Session = Depends(get_db)):
+    return serialize_marketplace_detail(db, get_active_provider_profile_or_404(db, vendor_user_id))
 
 
 @router.get("/marketplace/{vendor_user_id}/portfolio", response_model=list[VendorPortfolioRead])
 def vendor_marketplace_portfolio(vendor_user_id: UUID, db: Session = Depends(get_db)):
     get_active_provider_profile_or_404(db, vendor_user_id)
     return db.query(VendorPortfolioItem).filter(VendorPortfolioItem.vendor_user_id == vendor_user_id).order_by(VendorPortfolioItem.created_at.desc()).all()
+
+
+@router.get("/portal/services", response_model=list[VendorServiceRead])
+def list_my_services(current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    get_vendor_profile_or_404(db, current_user.id)
+    return [serialize_service(item) for item in db.query(VendorService).filter(VendorService.vendor_user_id == current_user.id).order_by(VendorService.sort_order, VendorService.name).all()]
+
+
+@router.post("/portal/services", response_model=VendorServiceRead)
+def create_my_service(payload: VendorServiceCreate, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    get_vendor_profile_or_404(db, current_user.id)
+    service = VendorService(vendor_user_id=current_user.id, **payload.model_dump())
+    db.add(service)
+    write_audit_log(db, "vendor.service_created", actor_user_id=current_user.id)
+    db.commit()
+    db.refresh(service)
+    return serialize_service(service)
+
+
+@router.patch("/portal/services/{service_id}", response_model=VendorServiceRead)
+def update_my_service(service_id: UUID, payload: VendorServiceUpdate, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    service = db.query(VendorService).filter(VendorService.id == service_id, VendorService.vendor_user_id == current_user.id).first()
+    if not service:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(service, field, value)
+    service.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(service)
+    return serialize_service(service)
+
+
+@router.delete("/portal/services/{service_id}")
+def delete_my_service(service_id: UUID, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    service = db.query(VendorService).filter(VendorService.id == service_id, VendorService.vendor_user_id == current_user.id).first()
+    if not service:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found")
+    db.delete(service)
+    db.commit()
+    return {"status": "deleted"}
+
+
+@router.get("/portal/packages", response_model=list[VendorPackageRead])
+def list_my_packages(current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    get_vendor_profile_or_404(db, current_user.id)
+    return [serialize_package(db, item) for item in db.query(VendorPackage).filter(VendorPackage.vendor_user_id == current_user.id).order_by(VendorPackage.sort_order, VendorPackage.name).all()]
+
+
+@router.post("/portal/packages", response_model=VendorPackageRead)
+def create_my_package(payload: VendorPackageCreate, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    get_vendor_profile_or_404(db, current_user.id)
+    package = VendorPackage(vendor_user_id=current_user.id, **payload.model_dump(exclude={"service_ids"}))
+    db.add(package)
+    db.flush()
+    service_ids = set(payload.service_ids)
+    owned_services = {row.id for row in db.query(VendorService).filter(VendorService.vendor_user_id == current_user.id, VendorService.id.in_(service_ids)).all()} if service_ids else set()
+    if owned_services != service_ids:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Package services must belong to this provider")
+    for service_id in service_ids:
+        db.add(VendorPackageService(package_id=package.id, service_id=service_id))
+    write_audit_log(db, "vendor.package_created", actor_user_id=current_user.id)
+    db.commit()
+    db.refresh(package)
+    return serialize_package(db, package)
+
+
+@router.patch("/portal/packages/{package_id}", response_model=VendorPackageRead)
+def update_my_package(package_id: UUID, payload: VendorPackageUpdate, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    package = db.query(VendorPackage).filter(VendorPackage.id == package_id, VendorPackage.vendor_user_id == current_user.id).first()
+    if not package:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Package not found")
+    values = payload.model_dump(exclude_unset=True, exclude={"service_ids"})
+    for field, value in values.items():
+        setattr(package, field, value)
+    if payload.service_ids is not None:
+        service_ids = set(payload.service_ids)
+        owned_services = {row.id for row in db.query(VendorService).filter(VendorService.vendor_user_id == current_user.id, VendorService.id.in_(service_ids)).all()} if service_ids else set()
+        if owned_services != service_ids:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Package services must belong to this provider")
+        db.query(VendorPackageService).filter(VendorPackageService.package_id == package.id).delete(synchronize_session=False)
+        for service_id in service_ids:
+            db.add(VendorPackageService(package_id=package.id, service_id=service_id))
+    package.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(package)
+    return serialize_package(db, package)
+
+
+@router.delete("/portal/packages/{package_id}")
+def delete_my_package(package_id: UUID, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    package = db.query(VendorPackage).filter(VendorPackage.id == package_id, VendorPackage.vendor_user_id == current_user.id).first()
+    if not package:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Package not found")
+    db.delete(package)
+    db.commit()
+    return {"status": "deleted"}
+
+
+@router.get("/portal/enquiries", response_model=list[VendorEnquiryRead])
+def list_my_enquiries(current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    get_vendor_profile_or_404(db, current_user.id)
+    return db.query(VendorEnquiry).filter(VendorEnquiry.vendor_user_id == current_user.id).order_by(VendorEnquiry.created_at.desc()).all()
+
+
+@router.patch("/portal/enquiries/{enquiry_id}", response_model=VendorEnquiryRead)
+def respond_to_enquiry(enquiry_id: UUID, payload: VendorEnquiryResponse, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
+    enquiry = get_enquiry_or_404(db, enquiry_id)
+    if enquiry.vendor_user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vendor enquiry access required")
+    enquiry.status = payload.status
+    enquiry.quote_amount = payload.quote_amount
+    enquiry.quote_notes = payload.quote_notes.strip() if payload.quote_notes else None
+    enquiry.responded_at = datetime.now(timezone.utc)
+    enquiry.updated_at = datetime.now(timezone.utc)
+    write_audit_log(db, "vendor.enquiry_responded", actor_user_id=current_user.id, project_id=enquiry.project_id, metadata={"enquiry_id": str(enquiry.id), "status": enquiry.status})
+    db.commit()
+    db.refresh(enquiry)
+    return enquiry
+
+
+def validate_enquiry_catalogue_selection(db: Session, payload: VendorEnquiryCreate) -> None:
+    get_active_provider_profile_or_404(db, payload.vendor_user_id)
+    if payload.service_id is not None:
+        service = db.query(VendorService).filter(VendorService.id == payload.service_id, VendorService.vendor_user_id == payload.vendor_user_id, VendorService.is_active.is_(True)).first()
+        if not service:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Selected service is not available from this provider")
+    if payload.package_id is not None:
+        package = db.query(VendorPackage).filter(VendorPackage.id == payload.package_id, VendorPackage.vendor_user_id == payload.vendor_user_id, VendorPackage.is_active.is_(True)).first()
+        if not package:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Selected package is not available from this provider")
+
+
+@router.get("/projects/{project_id}/enquiries", response_model=list[VendorEnquiryRead])
+def list_project_enquiries(project_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+    require_permission(membership_role(membership), getattr(membership, "permissions_json", None), PROJECT_ADMIN_ROLES, VENDORS_MANAGE_PERMISSION)
+    return db.query(VendorEnquiry).filter(VendorEnquiry.project_id == project_id).order_by(VendorEnquiry.created_at.desc()).all()
+
+
+@router.post("/projects/{project_id}/enquiries", response_model=VendorEnquiryRead)
+def create_project_enquiry(
+    project_id: UUID,
+    payload: VendorEnquiryCreate,
+    current_user: CurrentUser = Depends(get_current_user),
+    membership=Depends(get_project_membership),
+    db: Session = Depends(get_db),
+):
+    require_permission(membership_role(membership), getattr(membership, "permissions_json", None), PROJECT_ADMIN_ROLES, VENDORS_MANAGE_PERMISSION)
+    validate_enquiry_catalogue_selection(db, payload)
+    enquiry = VendorEnquiry(
+        project_id=project_id,
+        vendor_user_id=payload.vendor_user_id,
+        requested_by=current_user.id,
+        service_id=payload.service_id,
+        package_id=payload.package_id,
+        subject=payload.subject.strip(),
+        message=payload.message.strip(),
+    )
+    db.add(enquiry)
+    write_audit_log(db, "vendor.enquiry_created", actor_user_id=current_user.id, project_id=project_id, metadata={"vendor_user_id": str(payload.vendor_user_id)})
+    db.commit()
+    db.refresh(enquiry)
+    return enquiry
 
 
 @router.get("/portal/profile", response_model=VendorProfileRead)

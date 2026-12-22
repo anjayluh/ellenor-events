@@ -1559,3 +1559,94 @@ alter table tasks drop constraint fk_tasks_meeting_project;
 alter table tasks add constraint fk_tasks_meeting_project foreign key (meeting_id, project_id) references meetings(id, project_id) on delete restrict;
 alter table meeting_agenda_items drop constraint fk_meeting_agenda_owner_member;
 alter table meeting_agenda_items add constraint fk_meeting_agenda_owner_user foreign key (owner_user_id) references users(id) on delete set null;
+
+create table vendor_services (
+  id uuid primary key default gen_random_uuid(),
+  vendor_user_id uuid not null references vendor_profiles(user_id) on delete cascade,
+  name text not null,
+  category text not null,
+  description text,
+  price_amount numeric(12, 2) not null default 0 check (price_amount >= 0),
+  currency text not null default 'UGX',
+  price_unit text not null default 'PACKAGE',
+  duration_minutes integer check (duration_minutes is null or duration_minutes > 0),
+  inclusions jsonb not null default '[]'::jsonb,
+  exclusions jsonb not null default '[]'::jsonb,
+  optional_extras jsonb not null default '[]'::jsonb,
+  image_url text,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+create table vendor_packages (
+  id uuid primary key default gen_random_uuid(),
+  vendor_user_id uuid not null references vendor_profiles(user_id) on delete cascade,
+  name text not null,
+  description text,
+  price_amount numeric(12, 2) not null default 0 check (price_amount >= 0),
+  currency text not null default 'UGX',
+  price_unit text not null default 'PACKAGE',
+  inclusions jsonb not null default '[]'::jsonb,
+  exclusions jsonb not null default '[]'::jsonb,
+  optional_extras jsonb not null default '[]'::jsonb,
+  promotional_label text,
+  image_url text,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+create table vendor_package_services (
+  package_id uuid not null references vendor_packages(id) on delete cascade,
+  service_id uuid not null references vendor_services(id) on delete cascade,
+  primary key (package_id, service_id)
+);
+
+create table vendor_media (
+  id uuid primary key default gen_random_uuid(),
+  vendor_user_id uuid not null references vendor_profiles(user_id) on delete cascade,
+  service_id uuid references vendor_services(id) on delete cascade,
+  package_id uuid references vendor_packages(id) on delete cascade,
+  media_kind text not null default 'PORTFOLIO' check (media_kind in ('COVER','PROFILE','PORTFOLIO','SERVICE','PACKAGE')),
+  media_url text not null,
+  alt_text text not null,
+  caption text,
+  sort_order integer not null default 0,
+  is_public boolean not null default true,
+  created_at timestamptz not null default now(),
+  constraint vendor_media_target_check check (service_id is null or package_id is null)
+);
+
+create table vendor_enquiries (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references projects(id) on delete cascade,
+  vendor_user_id uuid not null references vendor_profiles(user_id) on delete cascade,
+  requested_by uuid not null references users(id),
+  service_id uuid references vendor_services(id) on delete set null,
+  package_id uuid references vendor_packages(id) on delete set null,
+  subject text not null,
+  message text not null,
+  status text not null default 'PENDING' check (status in ('PENDING','QUOTED','ACCEPTED','DECLINED','CLOSED')),
+  quote_amount numeric(12, 2) check (quote_amount is null or quote_amount >= 0),
+  quote_currency text not null default 'UGX',
+  quote_notes text,
+  responded_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz
+);
+
+create index idx_vendor_services_vendor_active on vendor_services(vendor_user_id, is_active, sort_order);
+create index idx_vendor_services_category on vendor_services(category);
+create index idx_vendor_packages_vendor_active on vendor_packages(vendor_user_id, is_active, sort_order);
+create index idx_vendor_media_vendor_public on vendor_media(vendor_user_id, is_public, sort_order);
+create index idx_vendor_enquiries_project on vendor_enquiries(project_id, created_at desc);
+create index idx_vendor_enquiries_vendor on vendor_enquiries(vendor_user_id, status, created_at desc);
+
+alter table vendor_services enable row level security;
+alter table vendor_packages enable row level security;
+alter table vendor_package_services enable row level security;
+alter table vendor_media enable row level security;
+alter table vendor_enquiries enable row level security;

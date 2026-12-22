@@ -30,6 +30,7 @@ class VendorProfilePublicRead(BaseModel):
     location: str | None = None
     bio: str | None = None
     status: str
+    cover_image_url: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
