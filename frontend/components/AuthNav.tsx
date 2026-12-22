@@ -57,7 +57,10 @@ export function AuthNav() {
         </button>
         <nav className="nav" id="public-navigation" aria-label="Public navigation">
           <Link href="/" onClick={() => setMenuOpen(false)}>Home</Link>
+          <Link href="/services" onClick={() => setMenuOpen(false)}>Services</Link>
+          <Link href="/vendor-marketplace" onClick={() => setMenuOpen(false)}>Marketplace</Link>
           <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link>
+          <Link href="/about" onClick={() => setMenuOpen(false)}>About</Link>
           <Link href="/register" onClick={() => setMenuOpen(false)}>Create account</Link>
           <Link className="navCta" href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
         </nav>
