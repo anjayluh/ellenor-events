@@ -43,6 +43,10 @@ from app.models import (
     User,
     Vendor,
     VendorBooking,
+    VendorMedia,
+    VendorPackage,
+    VendorPackageService,
+    VendorService,
     VendorPortfolioItem,
     VendorProfile,
 )
@@ -147,6 +151,107 @@ def add_account(db, owner_id: UUID, account_id: UUID, name: str) -> None:
         db.add(AccountEntitlement(customer_account_id=account.id, key="early_access", quantity=None, used_quantity=0, status="ACTIVE", metadata_json={"source": "DEMO_EARLY_ACCESS", "demo": True, "access_mode": "disabled"}))
 
 
+PROVIDER_IMAGES = {
+    "makeup": "https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=1400&q=85",
+    "hair": "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1400&q=85",
+    "decor": "https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1400&q=85",
+    "hire": "https://images.unsplash.com/photo-1507504031003-b417219a0fde?auto=format&fit=crop&w=1400&q=85",
+    "venue": "https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=1400&q=85",
+    "catering": "https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1400&q=85",
+    "photo": "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1400&q=85",
+    "cake": "https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1400&q=85",
+    "sound": "https://images.unsplash.com/photo-1501612780327-45045538702b?auto=format&fit=crop&w=1400&q=85",
+    "florist": "https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=1400&q=85",
+}
+
+PROVIDER_CATALOG = {
+    "makeup": {
+        "services": [
+            ("Bridal makeup", "MAKEUP", "A polished bridal look with skin preparation, lashes and a touch-up kit.", 280000, "PER_PERSON", ["Skin preparation", "Lashes", "Touch-up kit"], ["Transport outside Kampala"], ["Airbrush finish"]),
+            ("Introduction ceremony makeup", "MAKEUP", "Elegant makeup for a traditional introduction, matched to the outfit and family setting.", 220000, "PER_PERSON", ["Consultation", "Long-wear finish"], [], ["Travel service"]),
+            ("Bridal party makeup", "MAKEUP", "Soft, coordinated makeup for bridesmaids, mothers and the bridal party.", 180000, "PER_PERSON", ["Group coordination", "Lashes"], [], ["Early morning call-out"]),
+        ],
+        "packages": [("Bride and bridal party", "A coordinated beauty experience for the bride and four attendants.", 950000, "PACKAGE", ["Bridal makeup", "Four bridal party looks", "Touch-up kit"], ["Transport"], ["Extra attendants"]),],
+    },
+    "hair": {
+        "services": [
+            ("Bridal updo and veil styling", "HAIR", "A consultation-led bridal updo with veil placement and finishing spray.", 320000, "PER_PERSON", ["Consultation", "Veil styling"], ["Hair extensions"], ["Travel service"]),
+            ("Natural hair styling", "HAIR", "Protective and natural-hair styling for the bride or bridal party.", 150000, "PER_PERSON", ["Wash and prep", "Styling products"], [], ["Extensions"]),
+            ("Wig installation and styling", "HAIR", "Secure wig installation, custom styling and finishing for the event day.", 180000, "PER_PERSON", ["Install", "Styling"], ["Wig purchase"], ["Luxury lace customisation"]),
+        ],
+        "packages": [("Bride plus four attendants", "A calm, coordinated hair schedule for the bride and bridal party.", 900000, "PACKAGE", ["Bridal updo", "Four attendant styles", "Day-of schedule"], ["Extensions", "Transport"], ["Additional attendant"]),],
+    },
+    "decor": {
+        "services": [
+            ("Garden reception styling", "DECOR", "A complete reception look with stage, table styling, florals and guest-table details.", 4200000, "PER_EVENT", ["Stage backdrop", "Centre pieces", "Setup and collection"], ["Venue hire", "Fresh flower upgrades"], ["Draping", "Lighting"]),
+            ("Traditional introduction decor", "DECOR", "Warm family-focused decor for an introduction ceremony in a home or venue.", 2800000, "PER_EVENT", ["Entrance styling", "Family seating", "Table linen"], ["Tent hire"], ["Floral arch"]),
+            ("Welcome and photo backdrop", "DECOR", "A considered entrance and photo moment for guests.", 850000, "PER_EVENT", ["Backdrop", "Signage", "Installation"], [], ["Neon sign"]),
+        ],
+        "packages": [("Classic garden celebration", "A refined garden wedding setup for up to 200 guests.", 6800000, "PACKAGE", ["Reception styling", "Ceremony backdrop", "Table centrepieces", "Setup team"], ["Venue", "Tent"], ["Premium florals", "Warm lighting"]),],
+    },
+    "hire": {
+        "services": [
+            ("Marquee tent hire", "HIRE", "Weather-ready marquee tents with clear guest capacity guidance.", 1800000, "PER_DAY", ["Delivery", "Installation", "Collection"], ["Flooring", "Lighting"], ["Side walls", "Generator"]),
+            ("Chairs and tables", "HIRE", "Banqueting chairs, round tables and rectangular family tables.", 6500, "PER_PERSON", ["Delivery within Kampala"], ["Linen"], ["Chiavari chairs"]),
+            ("Linen and tableware", "HIRE", "Selected linens, runners, plates and glassware for a polished tablescape.", 12000, "PER_PERSON", ["Setup guidance"], ["Catering"], ["Premium charger plates"]),
+        ],
+        "packages": [("200-guest garden setup", "Tent, seating and tables for an outdoor celebration.", 4200000, "PACKAGE", ["Marquee tent", "200 chairs", "25 tables", "Delivery and setup"], ["Decor", "Lighting"], ["Flooring"]),],
+    },
+    "venue": {
+        "services": [
+            ("Garden venue hire", "VENUE", "A private garden setting with parking, power and reception facilities.", 6500000, "PER_DAY", ["Venue access", "Parking", "Washrooms"], ["Catering", "Decor"], ["Bridal suite"]),
+            ("Ceremony and reception package", "VENUE", "A full-day venue arrangement for ceremony, photographs and reception.", 8500000, "PER_EVENT", ["Garden ceremony space", "Reception space", "Venue team"], ["Sound", "Catering"], ["Accommodation"]),
+        ],
+        "packages": [("Olive Garden wedding day", "A flexible garden celebration for up to 250 guests.", 9200000, "PACKAGE", ["Full venue day", "Parking", "Venue coordinator", "Power backup"], ["Catering", "Decor"], ["Extra hours"]),],
+    },
+    "catering": {
+        "services": [
+            ("Traditional Ugandan buffet", "CATERING", "A generous buffet with matooke, rice, groundnut sauce, beef, chicken and vegetables.", 55000, "PER_PERSON", ["Buffet service", "Serving staff", "Serving equipment"], ["Drinks", "Dessert"], ["Live cooking station"]),
+            ("Contemporary buffet", "CATERING", "A contemporary menu with salads, grilled proteins, sides and a plated dessert option.", 75000, "PER_PERSON", ["Menu consultation", "Buffet service", "Staff"], ["Drinks"], ["Dessert table"]),
+            ("Juice and refreshments station", "CATERING", "Fresh passion, mango, pineapple and mixed-fruit juice served from dispensers.", 18000, "PER_PERSON", ["Three juice flavours", "Dispensers", "Cups and ice"], [], ["Bottled water"]),
+        ],
+        "packages": [("Family celebration buffet", "A traditional and contemporary menu for 150 guests.", 8700000, "PACKAGE", ["Two proteins", "Three sides", "Vegetables", "Serving staff"], ["Drinks", "Cake"], ["Live cooking station", "Extra guests"]),],
+    },
+    "photo": {
+        "services": [
+            ("Full-day wedding photography", "PHOTOGRAPHY", "Coverage from preparation through reception with edited high-resolution images.", 3800000, "PER_EVENT", ["Two photographers", "Edited gallery", "Online delivery"], ["Album", "Video"], ["Pre-wedding shoot"]),
+            ("Highlight wedding film", "VIDEOGRAPHY", "A cinematic highlight film covering the story and atmosphere of the day.", 4200000, "PER_EVENT", ["Two-person team", "Highlight film", "Online delivery"], ["Drone coverage"], ["Full ceremony edit"]),
+            ("Pre-wedding portrait session", "PHOTOGRAPHY", "A relaxed portrait session around Kampala or Entebbe.", 650000, "PER_SESSION", ["One-hour session", "Edited images"], ["Transport outside Kampala"], ["Prints"]),
+        ],
+        "packages": [("Story of the day", "Photography and film coverage for the complete wedding day.", 7200000, "PACKAGE", ["Two photographers", "Videography team", "Edited gallery", "Highlight film"], ["Album", "Drone"], ["Printed album"]),],
+    },
+    "cake": {
+        "services": [
+            ("Three-tier wedding cake", "CAKE", "A custom three-tier cake with tasting, design consultation and Kampala delivery.", 950000, "PER_ITEM", ["Design consultation", "Three tiers", "Delivery"], ["Cake stand"], ["Fresh flowers"]),
+            ("Introduction celebration cake", "CAKE", "A warm, elegant cake for family introductions and traditional ceremonies.", 550000, "PER_ITEM", ["Two tiers", "Delivery"], [], ["Custom sugar flowers"]),
+            ("Birthday celebration cake", "CAKE", "A personalised cake with the flavours and finish chosen for the celebration.", 320000, "PER_ITEM", ["Custom message", "Delivery in Kira"], [], ["Dessert table"]),
+        ],
+        "packages": [("Wedding cake and dessert table", "A statement cake with matching mini desserts for the reception.", 1450000, "PACKAGE", ["Three-tier cake", "Mini desserts", "Delivery and setup"], ["Cake stand hire"], ["Sugar flowers"]),],
+    },
+    "sound": {
+        "services": [
+            ("PA and sound system", "PA_SOUND", "Clear speech and music coverage sized for ceremony and reception spaces.", 2200000, "PER_EVENT", ["Speakers", "Microphones", "Sound technician"], ["Generator"], ["Extra wireless microphone"]),
+            ("DJ and reception lighting", "DJ_ENTERTAINMENT", "A welcoming reception set with DJ, dance-floor lighting and programme support.", 3200000, "PER_EVENT", ["DJ", "Controller", "Lighting"], ["Live band"], ["Cold sparks"]),
+        ],
+        "packages": [("Full reception atmosphere", "Sound, DJ and lighting for the complete reception programme.", 4800000, "PACKAGE", ["PA system", "DJ", "Dance lighting", "Technician"], ["Generator"], ["Cold sparks", "MC"]),],
+    },
+    "florist": {
+        "services": [
+            ("Bridal bouquet", "FLORIST", "A hand-tied bridal bouquet designed around the colour palette and season.", 280000, "PER_ITEM", ["Consultation", "Fresh flowers", "Ribbon finish"], [], ["Preservation"]),
+            ("Reception floral arrangements", "FLORIST", "Fresh centrepieces, entrance flowers and stage accents for the reception.", 1800000, "PER_EVENT", ["Centre pieces", "Entrance flowers", "Delivery"], ["Decor setup"], ["Premium imported blooms"]),
+            ("Buttonholes and family flowers", "FLORIST", "Coordinated personal flowers for the couple, family and bridal party.", 45000, "PER_PERSON", ["Personal flowers", "Ribbon finish"], [], ["Premium blooms"]),
+        ],
+        "packages": [("Complete floral story", "A coordinated floral look from the couple to the reception tables.", 2800000, "PACKAGE", ["Bridal bouquet", "Buttonholes", "Reception flowers", "Delivery"], ["Decor setup"], ["Premium blooms"]),],
+    },
+}
+
+
+def upsert_package_service(db, package_id: UUID, service_id: UUID) -> None:
+    row = db.query(VendorPackageService).filter_by(package_id=package_id, service_id=service_id).one_or_none()
+    if row is None:
+        db.add(VendorPackageService(package_id=package_id, service_id=service_id))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed isolated Ellenor Events demo data")
     parser.add_argument("--manifest", help="JSON map of persona names to existing Supabase Auth user IDs")
@@ -241,7 +346,21 @@ def main() -> None:
         db.flush()
         for provider_key in ("makeup", "hair", "decor", "hire", "venue", "catering", "photo", "cake", "sound", "florist"):
             name, _, _, _ = PERSONAS[provider_key]
-            upsert(db, VendorPortfolioItem, stable_id(f"portfolio:{provider_key}"), vendor_user_id=users[provider_key], title=f"{name} sample work", image_url="https://images.unsplash.com/photo-1519741497674-611481863552", caption="Demo portfolio item — sample provider record.")
+            image_url = PROVIDER_IMAGES[provider_key]
+            upsert(db, VendorPortfolioItem, stable_id(f"portfolio:{provider_key}"), vendor_user_id=users[provider_key], title=f"{name} sample work", image_url=image_url, caption="Demo portfolio image — fictional sample provider record.")
+            upsert(db, VendorMedia, stable_id(f"media:{provider_key}:cover"), vendor_user_id=users[provider_key], media_kind="COVER", media_url=image_url, alt_text=f"{name} sample work", caption="Fictional demo provider imagery", sort_order=0, is_public=True)
+            upsert(db, VendorMedia, stable_id(f"media:{provider_key}:profile"), vendor_user_id=users[provider_key], media_kind="PROFILE", media_url=image_url, alt_text=f"{name} provider profile", caption="Fictional demo provider imagery", sort_order=1, is_public=True)
+            catalogue = PROVIDER_CATALOG[provider_key]
+            service_ids = []
+            for service_index, (service_name, category, description, price, price_unit, inclusions, exclusions, optional_extras) in enumerate(catalogue["services"]):
+                service = upsert(db, VendorService, stable_id(f"service:{provider_key}:{service_index}"), vendor_user_id=users[provider_key], name=service_name, category=category, description=description, price_amount=price, currency="UGX", price_unit=price_unit, duration_minutes=None, inclusions=inclusions, exclusions=exclusions, optional_extras=optional_extras, image_url=image_url, is_active=True, sort_order=service_index)
+                service_ids.append(service.id)
+            db.flush()
+            for package_index, (package_name, description, price, price_unit, inclusions, exclusions, optional_extras) in enumerate(catalogue["packages"]):
+                package = upsert(db, VendorPackage, stable_id(f"package:{provider_key}:{package_index}"), vendor_user_id=users[provider_key], name=package_name, description=description, price_amount=price, currency="UGX", price_unit=price_unit, inclusions=inclusions, exclusions=exclusions, optional_extras=optional_extras, promotional_label="Demo package", image_url=image_url, is_active=True, sort_order=package_index)
+                db.flush()
+                for service_id in service_ids:
+                    upsert_package_service(db, package.id, service_id)
             upsert(db, VendorBooking, stable_id(f"booking:wedding:{provider_key}"), project_id=wedding, vendor_user_id=users[provider_key], requested_by=users["bride"], status="booked" if provider_key in {"makeup", "hair", "catering", "photo", "florist"} else "requested", meeting_requested_at=now - timedelta(days=8), meeting_notes="Demo booking for product walkthrough.")
 
         category_ids = {}
