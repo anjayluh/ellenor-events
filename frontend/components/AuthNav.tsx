@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiGet } from "../lib/api";
 import { clearSession, consumeSessionNotice, getSessionUser, subscribeToAuthChanges } from "../lib/session";
 import type { AuthUser, BillingOverview } from "../lib/types";
@@ -16,6 +16,8 @@ export function AuthNav() {
   const [isReady, setIsReady] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState<boolean | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const closeMenu = () => drawer.current?.close();
 
   useEffect(() => {
     const sync = (detail?: { message?: string }) => {
@@ -39,62 +41,50 @@ export function AuthNav() {
     return subscribeToAuthChanges(sync);
   }, []);
 
-  if (!isReady) {
-    return (
-      <nav className="nav stableNav" aria-label="Checking session">
-        <span>Checking session…</span>
-      </nav>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className={`navCluster ${menuOpen ? "menuOpen" : ""}`}>
-        {notice ? <span className="sessionNotice" role="status">{notice}</span> : null}
-        <button className="navToggle" type="button" aria-expanded={menuOpen} aria-controls="public-navigation" onClick={() => setMenuOpen((open) => !open)}>
-          <Icon name={menuOpen ? "x" : "menu"} size={18} />
-          <span>{menuOpen ? "Close" : "Menu"}</span>
-        </button>
-        <nav className="nav" id="public-navigation" aria-label="Public navigation">
-          <Link href="/" onClick={() => setMenuOpen(false)}>Home</Link>
-          <Link href="/services" onClick={() => setMenuOpen(false)}>Services</Link>
-          <Link href="/vendor-marketplace" onClick={() => setMenuOpen(false)}>Marketplace</Link>
-          <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link>
-          <Link href="/about" onClick={() => setMenuOpen(false)}>About</Link>
-          <Link href="/register" onClick={() => setMenuOpen(false)}>Create account</Link>
-          <Link className="navCta" href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
-        </nav>
-      </div>
-    );
-  }
-
   return (
-    <div className={`navCluster ${menuOpen ? "menuOpen" : ""}`}>
-      <button className="navToggle" type="button" aria-expanded={menuOpen} aria-controls="account-navigation" onClick={() => setMenuOpen((open) => !open)}>
-        <Icon name={menuOpen ? "x" : "menu"} size={18} />
-        <span>{menuOpen ? "Close" : "Menu"}</span>
-      </button>
-      <nav className="nav" id="account-navigation" aria-label="Account navigation">
-        <Link href="/" onClick={() => setMenuOpen(false)}>Dashboard</Link>
-        <Link href="/#events" onClick={() => setMenuOpen(false)}>My Events</Link>
-        {billingEnabled === true ? <Link href="/packages" onClick={() => setMenuOpen(false)}>Packages</Link> : null}
-        {billingEnabled === true ? <Link href="/billing" onClick={() => setMenuOpen(false)}>Billing</Link> : null}
-        {user.account_type === "SERVICE_PROVIDER" ? <Link href="/vendor-portal" onClick={() => setMenuOpen(false)}>Provider dashboard</Link> : <Link href="/vendor-marketplace" onClick={() => setMenuOpen(false)}>Marketplace</Link>}
-        <Link href="/account" onClick={() => setMenuOpen(false)}>Account</Link>
-        {isAdmin ? <Link href="/admin" onClick={() => setMenuOpen(false)}>Team area</Link> : null}
-        <button
-          className="navButton"
-          type="button"
-          onClick={() => {
-            clearSession();
-            setMenuOpen(false);
-            router.replace("/");
-          }}
-        >
-          <Icon name="log-out" size={17} />
-          Sign out
+    <div className="globalNavigation">
+        {notice ? <span className="sessionNotice" role="status">{notice}</span> : null}
+        <button className="ghostButton globalMenuToggle" type="button" aria-expanded={menuOpen} aria-controls="global-navigation" onClick={() => {
+          drawer.current?.showModal();
+          setMenuOpen(true);
+        }}>
+          <Icon name="menu" size={18} />
+          <span>Menu</span>
         </button>
-      </nav>
+      <dialog className="globalNavDrawer" id="global-navigation" aria-labelledby="global-navigation-title" ref={drawer} onClose={() => setMenuOpen(false)} onClick={(event) => {
+        if (event.target === event.currentTarget) closeMenu();
+      }}>
+        <div className="globalNavDrawerBody">
+          <div className="globalNavDrawerHeader">
+            <strong id="global-navigation-title">Navigation</strong>
+            <button className="ghostButton" type="button" onClick={closeMenu}><Icon name="x" size={18} /> Close</button>
+          </div>
+          <nav className="globalNavLinks" aria-label={user ? "Account navigation" : "Public navigation"}>
+            {!isReady ? <span role="status">Checking session…</span> : user ? <>
+              <Link href="/" onClick={closeMenu}>Dashboard</Link>
+              <Link href="/#events" onClick={closeMenu}>My Events</Link>
+              {billingEnabled === true ? <Link href="/packages" onClick={closeMenu}>Packages</Link> : null}
+              {billingEnabled === true ? <Link href="/billing" onClick={closeMenu}>Billing</Link> : null}
+              {user.account_type === "SERVICE_PROVIDER" ? <Link href="/vendor-portal" onClick={closeMenu}>Provider dashboard</Link> : <Link href="/vendor-marketplace" onClick={closeMenu}>Marketplace</Link>}
+              <Link href="/account" onClick={closeMenu}>Account</Link>
+              {isAdmin ? <Link href="/admin" onClick={closeMenu}>Team area</Link> : null}
+              <button className="navButton" type="button" onClick={() => {
+                clearSession();
+                closeMenu();
+                router.replace("/");
+              }}><Icon name="log-out" size={17} /> Sign out</button>
+            </> : <>
+              <Link href="/" onClick={closeMenu}>Home</Link>
+              <Link href="/services" onClick={closeMenu}>Services</Link>
+              <Link href="/vendor-marketplace" onClick={closeMenu}>Marketplace</Link>
+              <Link href="/packages" onClick={closeMenu}>Packages</Link>
+              <Link href="/about" onClick={closeMenu}>About</Link>
+              <Link href="/register" onClick={closeMenu}>Create account</Link>
+              <Link className="navCta" href="/login" onClick={closeMenu}>Sign in</Link>
+            </>}
+          </nav>
+        </div>
+      </dialog>
     </div>
   );
 }
