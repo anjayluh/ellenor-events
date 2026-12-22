@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, apiGet } from "../lib/api";
 import { setActiveProjectId } from "../lib/active-project";
@@ -88,26 +89,34 @@ export function CustomerDashboard() {
   if (status === "anonymous") {
     return (
       <>
-        <section className="hero landingHero">
-          <div className="landingCopy">
-            <p className="eyebrow">Ellenor Events · Kampala and beyond</p>
-            <h1>Plan beautifully. Gather intentionally.</h1>
-            <p>From a church wedding in Kampala to a traditional introduction in Wakiso, keep the people, choices and moments of your celebration together in one calm workspace.</p>
+        <section className="weddingHero">
+          <div className="weddingHeroCopy">
+            <p className="eyebrow">Ellenor Events · Made for celebrations in Uganda</p>
+            <h1>Your online wedding planning assistant</h1>
+            <p>Bring your guest list, invitations, RSVPs, budget, checklist and vendors together in one place.</p>
+            <div className="buttonRow">
+              <Link className="primaryButton" href="/register">Start planning your wedding</Link>
+              <Link className="secondaryButton" href="/login">Sign in</Link>
+            </div>
           </div>
-          <div className="landingAside" aria-label="Ellenor Events principles">
-            <span><strong>01</strong> Bring your event into focus</span>
-            <span><strong>02</strong> Invite the people who matter</span>
-            <span><strong>03</strong> Make each decision with care</span>
-          </div>
-          <div className="buttonRow">
-            <Link className="primaryButton" href="/register">Create your account</Link>
-            <Link className="secondaryButton" href="/login">Sign in</Link>
-          </div>
+          <Image className="weddingHeroArt" src="/assets/wedding-planning-illustration.svg" width={480} height={400} alt="Illustration of a Ugandan couple preparing for their wedding together" priority />
+          <a className="weddingExplore" href="#how-it-works">Explore how it works <span aria-hidden="true">↓</span></a>
         </section>
-        <section className="grid threeColumns landingPrinciples">
-          <article className="panel landingFeature"><span className="landingFeatureNumber">01</span><h2>One clear workspace</h2><p>Guests, tasks, vendors, budget and timeline stay connected to the event they belong to.</p></article>
-          <article className="panel landingFeature"><span className="landingFeatureNumber">02</span><h2>Planning together</h2><p>Share the right details with your partner, committee and trusted planning team.</p></article>
-          <article className="panel landingFeature"><span className="landingFeatureNumber">03</span><h2>Made for real celebrations</h2><p>Plan church weddings, introductions, family gatherings and the traditions that make your event yours.</p></article>
+        <section className="weddingInfo" id="how-it-works">
+          <h2>How it works</h2>
+          <ol className="weddingDetails">
+            <li><h3>Create your event</h3><p>Set up a space for your wedding, introduction or reception.</p></li>
+            <li><h3>Organise the details</h3><p>Add guests, set a budget and turn decisions into a checklist.</p></li>
+            <li><h3>Plan together</h3><p>Invite your partner or committee and keep everyone working from the same plan.</p></li>
+          </ol>
+        </section>
+        <section className="weddingInfo">
+          <h2>What’s included</h2>
+          <ul className="weddingDetails">
+            <li><h3>Guests, invitations and RSVPs</h3><p>Keep your guest list organised and see who’s coming.</p></li>
+            <li><h3>Checklist, timeline and budget</h3><p>Track what’s due, what’s scheduled and what you’re spending.</p></li>
+            <li><h3>Vendors and venues</h3><p>Explore local providers and keep your event’s bookings and contacts together.</p></li>
+          </ul>
         </section>
       </>
     );
