@@ -284,6 +284,27 @@ h3 { line-height: 1.24; }
 .nav .navCta { background: var(--purple); color: white; padding-inline: 15px; }
 .nav .navCta:hover { background: var(--purple-soft); color: white; }
 .main { margin: 0 auto; max-width: 1360px; padding: 44px max(24px, 6vw) 72px; }
+.appFrame { display: grid; grid-template-columns: 236px minmax(0, 1fr); margin: 0 auto; max-width: 1540px; }
+.appFrame .main { margin: 0; max-width: none; min-width: 0; width: 100%; }
+.workspaceSidebar { background: rgba(255,255,255,0.58); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: calc(100vh - 69px); padding: 28px 16px 20px; position: sticky; top: 69px; }
+.sidebarIdentity { border-bottom: 1px solid var(--border); display: grid; gap: 3px; margin-bottom: 18px; padding: 0 10px 18px; }
+.sidebarIdentity strong { color: var(--purple); font-family: Georgia, "Times New Roman", serif; font-size: 1.04rem; overflow-wrap: anywhere; }
+.sidebarKicker, .sidebarGroupLabel { color: var(--muted); font-size: 0.68rem; font-weight: 850; letter-spacing: 0.12em; text-transform: uppercase; }
+.sidebarGroup, .sidebarEventArea { display: grid; gap: 3px; }
+.sidebarGroup + .sidebarGroup, .sidebarEventArea { margin-top: 20px; }
+.sidebarLink { align-items: center; border-left: 2px solid transparent; border-radius: 8px; color: var(--muted); display: flex; font-size: 0.88rem; gap: 10px; min-height: 38px; padding: 8px 10px; }
+.sidebarLink:hover { background: var(--purple-pale); color: var(--purple); }
+.sidebarLink.active { background: var(--purple-pale); border-left-color: var(--gold); color: var(--purple); font-weight: 800; }
+.sidebarEventSelect { color: var(--muted); display: grid; font-size: 0.77rem; font-weight: 800; gap: 7px; margin-top: 20px; }
+.sidebarEventSelect select { background: #fff; border: 1px solid var(--border); border-radius: 8px; color: var(--purple); min-height: 39px; padding: 8px; width: 100%; }
+.sidebarSubgroupLabel { margin-top: 14px; padding: 0 10px; }
+.sidebarFooter { color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 0.84rem; margin: auto 10px 0; padding-top: 28px; }
+.sidebarMobileToggle { display: none; }
+.hero.compact:not(.eventHero):not(.providerProfileHero) { background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; color: var(--ink); margin: -12px 0 28px; overflow: visible; padding: 0 0 24px; }
+.hero.compact:not(.eventHero):not(.providerProfileHero)::after { display: none; }
+.hero.compact:not(.eventHero):not(.providerProfileHero) h1 { color: var(--purple); font-size: clamp(2rem, 3vw, 3.2rem); margin-bottom: 8px; max-width: 780px; }
+.hero.compact:not(.eventHero):not(.providerProfileHero) p:not(.eyebrow) { color: var(--muted); margin: 0; max-width: 760px; }
+.eventHero { border-radius: 18px; }
 .hero { background: linear-gradient(135deg, #4a306d 0%, #614181 66%, #765899 100%); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 24px; box-shadow: var(--shadow-2); padding: clamp(32px, 5vw, 60px); position: relative; overflow: hidden; }
 .hero::after { border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 50%; content: ""; height: 360px; pointer-events: none; position: absolute; right: -130px; top: -170px; width: 360px; }
 .hero h1 { color: white; font-size: clamp(2.55rem, 5vw, 4.9rem); max-width: 860px; }
@@ -369,6 +390,15 @@ h3 { line-height: 1.24; }
   .landingHero .buttonRow { grid-column: auto; }
   .landingAside { border-left: 0; border-top: 1px solid rgba(255,255,255,0.28); padding-left: 0; padding-top: 20px; }
   .marketplaceFilters { grid-template-columns: 1fr; }
+}
+@media (max-width: 1040px) {
+  .appFrame { display: block; }
+  .workspaceSidebar { border-bottom: 1px solid var(--border); border-right: 0; display: none; min-height: auto; padding: 14px 16px; position: static; }
+  .workspaceSidebar.open { display: grid; gap: 14px; }
+  .sidebarIdentity { margin: 0; padding: 0 0 12px; }
+  .sidebarFooter { display: none; }
+  .sidebarMobileToggle { align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 9px; color: var(--purple); cursor: pointer; display: inline-flex; font-weight: 800; gap: 8px; margin: 12px 16px 0; min-height: 42px; padding: 9px 12px; }
+  .main { padding-top: 28px; }
 }
 @media (max-width: 620px) {
   .header { padding: 12px 16px; }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { BudgetPreview } from "./BudgetPreview";
-import { RoleAwareNav } from "./RoleAwareNav";
 import { apiGet, apiPatch, apiPost } from "../lib/api";
 import { formatDate } from "../lib/customer-display";
 import type { BudgetItemSummary, CommunicationSummary, DocumentSummary, Meeting, MeetingSummary, Project, ProjectRole, TimelineSummary } from "../lib/types";
@@ -228,8 +227,6 @@ export function EventDashboard({ project }: { project: Project }) {
           <Link className="primaryButton" data-icon="→" href={`/meetings?project=${currentProject.id}`}>Open planning tools</Link>
         </div>
       </section>
-
-      <RoleAwareNav role={role} projectId={currentProject.id} />
 
       <section className="grid fourColumns eventMetricGrid" id="overview">
         <article className="metric eventMetric">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { AuthNav } from "./AuthNav";
 import { SessionLifecycle } from "./SessionLifecycle";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
 export function PortalShell({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -16,7 +17,10 @@ export function PortalShell({ children }: Readonly<{ children: React.ReactNode }
           <AuthNav />
         </div>
       </header>
-      <main className="main">{children}</main>
+      <div className="appFrame">
+        <WorkspaceSidebar />
+        <main className="main">{children}</main>
+      </div>
     </div>
   );
 }
