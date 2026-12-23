@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ApiError, apiGet } from "./api";
 import { getActiveProjectId, setActiveProjectId, subscribeToActiveProjectChanges } from "./active-project";
 import { cacheProjects, getCachedProjects } from "./project-cache";
@@ -11,10 +12,13 @@ type ActiveProjectState = "anonymous" | "loading" | "ready" | "empty" | "selecti
 
 function getQueryProjectId() {
   if (typeof window === "undefined") return null;
+  const eventId = /^\/events\/([a-f0-9-]{36})(?:\/|$)/i.exec(window.location.pathname)?.[1];
+  if (eventId) return eventId;
   return new URLSearchParams(window.location.search).get("project");
 }
 
 export function useActiveProject() {
+  const pathname = usePathname();
   const [projects, setProjects] = useState<Project[]>(() => getCachedProjects());
   const [project, setProject] = useState<Project | null>(() => {
     const cachedProjects = getCachedProjects();
@@ -84,6 +88,12 @@ export function useActiveProject() {
   function selectProject(projectId: string) {
     const selectedProject = projects.find((item) => item.id === projectId) ?? null;
     if (!selectedProject) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("project")) {
+      url.searchParams.set("project", projectId);
+      url.searchParams.delete("function");
+      window.history.replaceState(window.history.state, "", url);
+    }
     setActiveProjectId(projectId);
     setProject(selectedProject);
     setMessage("");
@@ -98,7 +108,7 @@ export function useActiveProject() {
       unsubscribeAuth();
       unsubscribeProject();
     };
-  }, [load]);
+  }, [load, pathname]);
 
   return { projects, project, state, message, selectProject, reload: load };
 }

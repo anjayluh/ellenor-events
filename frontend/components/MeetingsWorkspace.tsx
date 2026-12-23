@@ -5,7 +5,6 @@ import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import { useActiveProject } from "../lib/useActiveProject";
 import type { Meeting, MeetingAgendaItem, MeetingDecision, MeetingSummary, Project, ProjectRole } from "../lib/types";
 import { ActiveEventSwitcher } from "./ActiveEventSwitcher";
-import { RoleAwareNav } from "./RoleAwareNav";
 import { StateBlock } from "./StateBlock";
 
 type MemberOption = { user_id: string; user_name?: string | null; user_email?: string | null; role: ProjectRole };
@@ -221,7 +220,6 @@ export function MeetingsWorkspace() {
   return (
     <div className="stack">
       <ActiveEventSwitcher projects={projects} activeProjectId={project.id} onChange={selectProject} />
-      <RoleAwareNav role={project.role ?? "GUEST_VIEWER"} projectId={project.id} />
       {error ? <div className="errorText" role="alert">{error}</div> : null}
       <section className="grid fourColumns">
         {[{ label: "Total", value: summary?.total ?? meetings.length }, { label: "Today", value: summary?.today ?? 0 }, { label: "Upcoming", value: summary?.upcoming ?? 0 }, { label: "Conflicts", value: summary?.conflicts ?? 0 }].map((card) => <article className="panel summaryCard" key={card.label}><span>{card.label}</span><strong>{card.value}</strong></article>)}

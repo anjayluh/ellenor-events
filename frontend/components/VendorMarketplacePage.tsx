@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiGet, apiPost } from "../lib/api";
+import { ApiError, apiGet, apiPost } from "../lib/api";
 import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader } from "./EventWorkspaceGuard";
@@ -17,6 +17,8 @@ function canBook(project?: Project | null) {
 export function VendorMarketplacePage() {
   const { projects, project, selectProject } = useActiveProject();
   const [vendors, setVendors] = useState<VendorProfile[]>([]);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error" | "restricted">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [portfolio, setPortfolio] = useState<Record<string, Portfolio[]>>({});
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -24,12 +26,25 @@ export function VendorMarketplacePage() {
   const [processing, setProcessing] = useState<string | null>(null);
 
   useEffect(() => {
-    void apiGet<VendorProfile[]>("/vendors/marketplace").then(setVendors).catch(() => setVendors([]));
-  }, []);
+    let active = true;
+    void apiGet<VendorProfile[]>("/vendors/marketplace").then((items) => {
+      if (!active) return;
+      setVendors(items);
+      setLoadState("ready");
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setLoadState(error instanceof ApiError && [401, 403].includes(error.status) ? "restricted" : "error");
+    });
+    return () => { active = false; };
+  }, [attempt]);
 
   async function loadPortfolio(vendorUserId: string) {
-    const items = await apiGet<Portfolio[]>(`/vendors/marketplace/${vendorUserId}/portfolio`);
-    setPortfolio((current) => ({ ...current, [vendorUserId]: items }));
+    try {
+      const items = await apiGet<Portfolio[]>(`/vendors/marketplace/${vendorUserId}/portfolio`);
+      setPortfolio((current) => ({ ...current, [vendorUserId]: items }));
+    } catch {
+      setNotice("We couldn't load that gallery. Try opening it again.");
+    }
   }
 
   async function requestMeeting(vendorUserId: string) {
@@ -79,7 +94,9 @@ export function VendorMarketplacePage() {
             {portfolio[vendor.user_id]?.length ? <div className="portfolioGrid">{portfolio[vendor.user_id].map((item) => <figure key={item.id}><div aria-label={item.title} className="portfolioThumb imagePreview" role="img" style={{ backgroundImage: `url(${item.image_url})` }} /><figcaption>{item.title}</figcaption></figure>)}</div> : null}
           </article>
         ))}
-        {!visibleVendors.length ? <article className="panel emptyState"><p className="eyebrow">Nothing matches yet</p><h2>No providers found</h2><p>Try a different search or clear the category filter. New Ugandan providers will appear here as their profiles are published.</p></article> : null}
+        {loadState === "loading" ? <p role="status">Loading providers…</p> : null}
+        {loadState === "error" || loadState === "restricted" ? <article className="panel emptyState"><h2>We couldn&apos;t open the marketplace</h2><p role="alert">{loadState === "restricted" ? "This catalogue is not available with your current access." : "The provider catalogue couldn't load. Please try again."}</p><button className="secondaryButton" type="button" onClick={() => { setLoadState("loading"); setAttempt(attempt + 1); }}>Try again</button></article> : null}
+        {loadState === "ready" && !visibleVendors.length ? <article className="panel emptyState"><h2>{vendors.length ? "No matching providers" : "No providers published yet"}</h2><p>{vendors.length ? "Try a different search or clear the category filter." : "Providers will appear here as their profiles are published."}</p></article> : null}
       </section>
     </section>
   );

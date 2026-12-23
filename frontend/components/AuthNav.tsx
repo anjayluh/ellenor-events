@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiGet } from "../lib/api";
 import { clearSession, consumeSessionNotice, getSessionUser, subscribeToAuthChanges } from "../lib/session";
-import type { AuthUser, BillingOverview } from "../lib/types";
+import type { AuthUser, BillingOverview, CatalogPackage } from "../lib/types";
 import { Icon } from "./Icon";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
@@ -34,7 +34,9 @@ export function AuthNav({ brand }: { brand: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let sequence = 0;
     const sync = (detail?: { message?: string }) => {
+      const version = ++sequence;
       const nextUser = getSessionUser();
       setUser(nextUser);
       setIsReady(true);
@@ -42,17 +44,23 @@ export function AuthNav({ brand }: { brand: ReactNode }) {
       setIsAdmin(false);
       setBillingEnabled(null);
       if (!nextUser) {
+        void apiGet<CatalogPackage[]>("/catalog/packages").then((packages) => {
+          if (version === sequence) setBillingEnabled(packages.some((item) => item.billing_enabled));
+        }).catch(() => {
+          if (version === sequence) setBillingEnabled(false);
+        });
         return;
       }
       void apiGet<BillingOverview>("/billing/subscription")
-        .then((overview) => setBillingEnabled(overview.billing_enabled))
-        .catch(() => setBillingEnabled(false));
+        .then((overview) => { if (version === sequence) setBillingEnabled(overview.billing_enabled); })
+        .catch(() => { if (version === sequence) setBillingEnabled(false); });
       void apiGet("/admin/me")
-        .then(() => setIsAdmin(true))
-        .catch(() => setIsAdmin(false));
+        .then(() => { if (version === sequence) setIsAdmin(true); })
+        .catch(() => { if (version === sequence) setIsAdmin(false); });
     };
     sync();
-    return subscribeToAuthChanges(sync);
+    const unsubscribe = subscribeToAuthChanges(sync);
+    return () => { sequence += 1; unsubscribe(); };
   }, []);
 
   const current = (href: string) => pathname === href ? "page" : undefined;
@@ -79,7 +87,7 @@ export function AuthNav({ brand }: { brand: ReactNode }) {
               <Link href="/" aria-current={current("/")} onClick={closeMenu}>Home</Link>
               <Link href="/services" aria-current={current("/services")} onClick={closeMenu}>Services</Link>
               <Link href="/vendor-marketplace" aria-current={current("/vendor-marketplace")} onClick={closeMenu}>Marketplace</Link>
-              <Link href="/packages" aria-current={current("/packages")} onClick={closeMenu}>Packages</Link>
+              {billingEnabled === true ? <Link href="/packages" aria-current={current("/packages")} onClick={closeMenu}>Packages</Link> : null}
               <Link href="/about" aria-current={current("/about")} onClick={closeMenu}>About</Link>
               <Link href="/register" aria-current={current("/register")} onClick={closeMenu}>Create account</Link>
               <Link className="navCta" href="/login" aria-current={current("/login")} onClick={closeMenu}>Sign in</Link>

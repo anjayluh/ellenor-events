@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ActiveEventSwitcher } from "./ActiveEventSwitcher";
-import { RoleAwareNav } from "./RoleAwareNav";
 import { StateBlock } from "./StateBlock";
 import { apiDownload, apiGet } from "../lib/api";
 import { formatDate } from "../lib/customer-display";
@@ -63,7 +62,6 @@ export function ReportsClientPage() {
 
   return <>
     <ActiveEventSwitcher projects={projects} activeProjectId={project.id} onChange={selectProject} />
-    <RoleAwareNav role={project.role ?? "FAMILY_VIEWER"} projectId={project.id} />
     {error ? <div className="errorText" role="alert">{error}</div> : null}
     <section className="panel resourceCard">
       <div className="sectionHeaderRow"><div><p className="eyebrow">{summary?.title ?? project.title}</p><h2>Planning report</h2><p>{summary?.event_date ? `Event date: ${formatDate(summary.event_date)}` : "Event date to be confirmed"}</p></div><span className="badge softBadge">Read only</span></div>
