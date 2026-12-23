@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import admin, auth, billing, budget, catalog, communications, customer_accounts, documents, guest_invites, invites, meetings, members, notifications, participants, project_guests, projects, reports, staff, tasks, testimonials, timeline, vendor_portal, vendors
+from app.api import admin, auth, billing, budget, catalog, communications, customer_accounts, documents, guest_invites, invites, meetings, members, notifications, participants, project_functions, project_guests, projects, reports, staff, tasks, testimonials, timeline, vendor_portal, vendors
 from app.core.config import settings
 from app.db.session import SessionLocal
 
@@ -93,6 +93,7 @@ app.include_router(participants.router, prefix="/projects/{project_id}/participa
 app.include_router(guest_invites.router, prefix="/projects/{project_id}/guest-invites", tags=["guest-invites"])
 app.include_router(guest_invites.public_router, prefix="/guest-invites", tags=["guest-invites"])
 app.include_router(project_guests.router, prefix="/projects/{project_id}/guests", tags=["project-guests"])
+app.include_router(project_functions.router, prefix="/projects/{project_id}/functions", tags=["project-functions"])
 app.include_router(project_guests.public_router, prefix="/guest-rsvps", tags=["project-guests"])
 app.include_router(tasks.router, prefix="/projects/{project_id}/tasks", tags=["tasks"])
 app.include_router(timeline.router, prefix="/projects/{project_id}/timeline", tags=["timeline"])

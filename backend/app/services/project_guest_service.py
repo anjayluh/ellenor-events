@@ -59,7 +59,7 @@ def select_available_entitlement(db: Session, customer_account_id: UUID, key: st
         status_code=status.HTTP_402_PAYMENT_REQUIRED,
         detail={
             "code": "INVITATION_EMAIL_ENTITLEMENT_REQUIRED" if key == INVITATION_EMAILS_ENTITLEMENT_KEY else "GUEST_ENTITLEMENT_REQUIRED",
-            "message": "Your Ellenor Events package limit has been reached for this action.",
+            "message": "No invitation emails are available for this account right now." if key == INVITATION_EMAILS_ENTITLEMENT_KEY else "Your Ellenor Events package limit has been reached for this action.",
         },
     )
 
@@ -88,7 +88,10 @@ def guest_usage(db: Session, project: Project) -> GuestUsageRead:
 
 
 def invitation_email_usage(db: Session, project: Project) -> GuestUsageRead:
-    entitlements = active_entitlements(db, project.customer_account_id, INVITATION_EMAILS_ENTITLEMENT_KEY)
+    entitlements = [
+        entitlement for entitlement in active_entitlements(db, project.customer_account_id, INVITATION_EMAILS_ENTITLEMENT_KEY)
+        if entitlement.key == INVITATION_EMAILS_ENTITLEMENT_KEY
+    ]
     if not entitlements:
         return usage_from_count(INVITATION_EMAILS_ENTITLEMENT_KEY, "Invitation emails", 0, 0)
     entitlement = entitlements[0]

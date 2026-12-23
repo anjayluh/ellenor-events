@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
@@ -36,6 +37,14 @@ class ProjectGuestUpdate(BaseModel):
     rsvp_note: str | None = Field(default=None, max_length=1000)
 
 
+class GuestFunctionStatus(BaseModel):
+    id: UUID
+    name: str
+    invitation_status: str
+    rsvp_status: str
+    attendance_status: str
+
+
 class ProjectGuestRead(BaseModel):
     id: UUID
     project_id: UUID
@@ -55,6 +64,7 @@ class ProjectGuestRead(BaseModel):
     rsvp_note: str | None = None
     created_at: datetime
     updated_at: datetime | None = None
+    functions: list[GuestFunctionStatus] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -100,6 +110,7 @@ class ProjectGuestSummary(BaseModel):
 
 class GuestInviteSend(BaseModel):
     resend: bool = False
+    function_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=100)
 
 
 class GuestInviteSendRead(BaseModel):
@@ -108,6 +119,20 @@ class GuestInviteSendRead(BaseModel):
     already_sent: bool = False
     guest_usage: GuestUsageRead
     invitation_email_usage: GuestUsageRead
+
+
+class PublicFunctionInviteRead(BaseModel):
+    id: UUID
+    name: str
+    event_date: date | None
+    starts_at: datetime | None
+    ends_at: datetime | None
+    venue: str | None
+    rsvp_status: str
+
+
+class PublicFunctionRsvpUpdate(BaseModel):
+    rsvp_status: Literal["ATTENDING", "DECLINED"]
 
 
 class PublicGuestInviteRead(BaseModel):
@@ -120,6 +145,7 @@ class PublicGuestInviteRead(BaseModel):
     rsvp_status: str
     rsvp_attendee_count: int = 1
     rsvp_note: str | None = None
+    functions: list[PublicFunctionInviteRead] | None = None
 
 
 class PublicGuestRsvpUpdate(BaseModel):

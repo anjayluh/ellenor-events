@@ -47,11 +47,13 @@ def build_email_invite_payload(contact: str, invite_link: str) -> dict[str, str 
     )
 
 
-def guest_invitation_copy(recipient_name: str, event_title: str, rsvp_link: str) -> tuple[str, str]:
+def guest_invitation_copy(recipient_name: str, event_title: str, rsvp_link: str, functions: list[str] | None = None) -> tuple[str, str]:
+    function_details = "Your invitation includes:\n" + "\n".join(f"• {name}" for name in functions) + "\n\n" if functions else ""
     return (
         f"Your invitation to {event_title}",
         f"Hello {recipient_name},\n\n"
         f"You have been invited to {event_title}. When you are ready, please use the link below to view the invitation and share your response.\n\n"
+        f"{function_details}"
         f"View invitation and RSVP: {rsvp_link}\n\n"
         "We look forward to hearing from you.\n\n"
         "Warmly,\nEllenor Events",

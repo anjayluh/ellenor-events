@@ -103,6 +103,25 @@ def test_invitation_requires_email_consumes_quota_and_is_idempotent(client, db_s
     assert resend.json()["detail"]["code"] == "INVITATION_EMAIL_ENTITLEMENT_REQUIRED"
 
 
+def test_early_access_event_usage_is_not_an_email_allowance(client, db_session, monkeypatch):
+    from app.core.config import settings
+    from app.services.entitlement_service import ensure_early_access_entitlement
+
+    monkeypatch.setattr(settings, "billing_mode", "disabled")
+    owner = create_user(db_session, name="Early Access Owner")
+    project = create_project_with_member(db_session, owner)
+    ensure_early_access_entitlement(db_session, project.customer_account_id).used_quantity = 1
+    db_session.commit()
+    path = f"/projects/{project.id}/guests"
+    headers = auth_headers(owner)
+    guest = client.post(path, headers=headers, json=guest_payload())
+    assert guest.status_code == 200
+    usage = client.get(f"{path}/summary", headers=headers).json()["invitation_email_usage"]
+    assert (usage["used"], usage["limit"], usage["remaining"]) == (0, 0, 0)
+    rejected = client.post(f"{path}/{guest.json()['id']}/invite", headers=headers, json={})
+    assert rejected.status_code == 402
+    assert db_session.query(ProjectGuestInvitation).count() == 0
+
 def test_public_guest_rsvp_token_flow_is_scoped(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     project = create_project_with_member(db_session, owner, title="Public RSVP Wedding")
