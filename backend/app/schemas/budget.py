@@ -101,6 +101,7 @@ class ProjectBudgetCategoryRead(BaseModel):
 
 
 class ProjectBudgetItemBase(BaseModel):
+    function_id: UUID | None = None
     name: str = Field(min_length=2, max_length=180)
     category_id: UUID | None = None
     category: str = Field(min_length=2, max_length=80)
@@ -140,6 +141,7 @@ class ProjectBudgetItemCreate(ProjectBudgetItemBase):
 
 
 class ProjectBudgetItemUpdate(BaseModel):
+    function_id: UUID | None = None
     name: str | None = Field(default=None, min_length=2, max_length=180)
     category_id: UUID | None = None
     category: str | None = Field(default=None, min_length=2, max_length=80)
@@ -156,6 +158,7 @@ class ProjectBudgetItemUpdate(BaseModel):
 
 
 class ProjectBudgetItemRead(BaseModel):
+    function_id: UUID | None = None
     id: UUID
     project_id: UUID
     name: str

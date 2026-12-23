@@ -30,6 +30,7 @@ router = APIRouter()
 def list_timeline_items(
     project_id: UUID,
     search: str | None = None,
+    function_id: UUID | None = None,
     category: str | None = None,
     status_filter: str | None = Query(default=None, alias="status"),
     assignee: UUID | None = None,
@@ -46,6 +47,7 @@ def list_timeline_items(
     items = list_project_timeline_items(
         db,
         project_id,
+        function_id=function_id,
         search=search,
         category=category,
         status_filter=status_filter,
@@ -64,8 +66,8 @@ def list_timeline_items(
 
 
 @router.get("/summary", response_model=TimelineSummary)
-def get_timeline_summary(project_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
-    return timeline_summary(db, project_id)
+def get_timeline_summary(project_id: UUID, function_id: UUID | None = None, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+    return timeline_summary(db, project_id, function_id=function_id)
 
 
 @router.get("/assignees", response_model=list[TaskAssigneeRead])

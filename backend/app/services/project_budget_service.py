@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.permissions import BUDGET_EDIT_PERMISSION, PROJECT_OWNER_ROLES, ProjectRole, has_permission
 from app.models.budget import ProjectBudgetCategory, ProjectBudgetItem
 from app.models.project_member import ProjectMember
+from app.services.project_function_service import validate_function
 from app.models.vendor import Vendor
 from app.schemas.budget import (
     BUDGET_ITEM_STATUSES,
@@ -166,6 +167,7 @@ def serialize_budget_item(item: ProjectBudgetItem, vendors: dict[UUID, Vendor] |
     return ProjectBudgetItemRead(
         id=item.id,
         project_id=item.project_id,
+        function_id=item.function_id,
         name=item.name,
         category_id=getattr(item, "category_id", None),
         category=item.category,
@@ -200,6 +202,7 @@ def list_project_budget_items(
     db: Session,
     project_id: UUID,
     *,
+    function_id: UUID | None = None,
     search: str | None = None,
     category: str | None = None,
     status_filter: str | None = None,
@@ -210,6 +213,8 @@ def list_project_budget_items(
     offset: int = 0,
 ) -> list[ProjectBudgetItem]:
     query = db.query(ProjectBudgetItem).filter(ProjectBudgetItem.project_id == project_id)
+    if function_id is not None:
+        query = query.filter(ProjectBudgetItem.function_id == function_id)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(or_(ProjectBudgetItem.name.ilike(pattern), ProjectBudgetItem.description.ilike(pattern), ProjectBudgetItem.category.ilike(pattern), ProjectBudgetItem.notes.ilike(pattern)))
@@ -229,6 +234,7 @@ def list_project_budget_items(
 
 
 def create_budget_item(db: Session, project_id: UUID, payload: ProjectBudgetItemCreate, *, created_by_user_id: UUID) -> ProjectBudgetItem:
+    validate_function(db, project_id, payload.function_id)
     vendor = validate_vendor(db, project_id, payload.vendor_id)
     category = validate_category(db, project_id, payload.category_id)
     status_value = payload.status.upper()
@@ -239,6 +245,7 @@ def create_budget_item(db: Session, project_id: UUID, payload: ProjectBudgetItem
     validate_status_amounts(status_value, planned, committed, actual, paid)
     item = ProjectBudgetItem(
         project_id=project_id,
+        function_id=payload.function_id,
         name=payload.name.strip(),
         category_id=category.id if category else None,
         category=category.name if category else payload.category.strip(),
@@ -261,6 +268,8 @@ def create_budget_item(db: Session, project_id: UUID, payload: ProjectBudgetItem
 
 def update_budget_item(db: Session, item: ProjectBudgetItem, payload: ProjectBudgetItemUpdate) -> ProjectBudgetItem:
     updates = payload.model_dump(exclude_unset=True)
+    if "function_id" in updates:
+        validate_function(db, item.project_id, updates["function_id"])
     if "vendor_id" in updates:
         vendor = validate_vendor(db, item.project_id, updates["vendor_id"])
         updates["vendor_id"] = vendor.id if vendor else None
@@ -299,8 +308,11 @@ def update_budget_item(db: Session, item: ProjectBudgetItem, payload: ProjectBud
     return item
 
 
-def budget_item_summary(db: Session, project_id: UUID) -> BudgetItemSummary:
-    items = db.query(ProjectBudgetItem).filter(ProjectBudgetItem.project_id == project_id).all()
+def budget_item_summary(db: Session, project_id: UUID, *, function_id: UUID | None = None) -> BudgetItemSummary:
+    query = db.query(ProjectBudgetItem).filter(ProjectBudgetItem.project_id == project_id)
+    if function_id is not None:
+        query = query.filter(ProjectBudgetItem.function_id == function_id)
+    items = query.all()
     total_planned = sum((normalize_money(item.planned_amount) for item in items), ZERO)
     total_committed = sum((normalize_money(item.committed_amount) for item in items), ZERO)
     total_actual = sum((normalize_money(getattr(item, "actual_amount", ZERO)) for item in items), ZERO)

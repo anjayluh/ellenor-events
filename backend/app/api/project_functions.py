@@ -13,6 +13,7 @@ from app.core.permissions import PROJECT_ADMIN_ROLES, require_role
 from app.db.session import get_db
 from app.models.project_function import ProjectFunction, ProjectFunctionGuest
 from app.models.project_guest import ProjectGuest
+from app.services.project_function_service import find_function
 
 router = APIRouter()
 
@@ -67,13 +68,6 @@ class AssignmentRead(BaseModel):
     attendance_status: str
     requirements: str | None
     responded_at: datetime | None
-
-
-def find_function(db: Session, project_id: UUID, function_id: UUID) -> ProjectFunction:
-    item = db.get(ProjectFunction, function_id)
-    if not item or item.project_id != project_id:
-        raise HTTPException(404, "Function not found in this event.")
-    return item
 
 
 def find_guest(db: Session, project_id: UUID, guest_id: UUID, *, lock: bool = False) -> ProjectGuest:

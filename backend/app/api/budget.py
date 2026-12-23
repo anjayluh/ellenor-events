@@ -98,9 +98,9 @@ def get_budget(project_id: UUID, membership=Depends(get_project_membership), db:
 
 
 @router.get("/summary", response_model=BudgetItemSummary)
-def get_budget_summary(project_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+def get_budget_summary(project_id: UUID, function_id: UUID | None = None, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
     require_budget_read(membership_budget_visibility(membership))
-    return budget_item_summary(db, project_id)
+    return budget_item_summary(db, project_id, function_id=function_id)
 
 
 @router.get("/categories", response_model=list[ProjectBudgetCategoryRead])
@@ -144,6 +144,7 @@ def delete_project_budget_category(project_id: UUID, category_id: UUID, membersh
 def list_project_budget_item_records(
     project_id: UUID,
     search: str | None = None,
+    function_id: UUID | None = None,
     category: str | None = None,
     status_filter: str | None = Query(default=None, alias="status"),
     vendor_id: UUID | None = None,
@@ -155,7 +156,7 @@ def list_project_budget_item_records(
     db: Session = Depends(get_db),
 ):
     require_budget_read(membership_budget_visibility(membership))
-    items = list_project_budget_items(db, project_id, search=search, category=category, status_filter=status_filter, vendor_id=vendor_id, payment_filter=payment_filter, overdue=overdue, limit=limit, offset=offset)
+    items = list_project_budget_items(db, project_id, function_id=function_id, search=search, category=category, status_filter=status_filter, vendor_id=vendor_id, payment_filter=payment_filter, overdue=overdue, limit=limit, offset=offset)
     vendors = vendor_map(db, items)
     return [serialize_budget_item(item, vendors) for item in items]
 

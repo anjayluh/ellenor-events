@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,9 +10,13 @@ from app.db.base import Base
 
 class ProjectTimelineItem(Base):
     __tablename__ = "project_timeline_items"
+    __table_args__ = (
+        ForeignKeyConstraint(["project_id", "function_id"], ["project_functions.project_id", "project_functions.id"], name="fk_timeline_project_function", deferrable=True, initially="DEFERRED"),
+    )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     project_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    function_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     title: Mapped[str] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str] = mapped_column(String, default="PROGRAM")

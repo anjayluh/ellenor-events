@@ -12,11 +12,13 @@ class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (
         ForeignKeyConstraint(["meeting_id", "project_id"], ["meetings.id", "meetings.project_id"], name="fk_tasks_meeting_project", ondelete="RESTRICT"),
+        ForeignKeyConstraint(["project_id", "function_id"], ["project_functions.project_id", "project_functions.id"], name="fk_tasks_project_function", deferrable=True, initially="DEFERRED"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     project_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("projects.id"), index=True)
     meeting_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True, index=True)
+    function_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     title: Mapped[str] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     assigned_to: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import PROJECT_ADMIN_ROLES, TASKS_MANAGE_PERMISSION, ProjectRole, has_permission
 from app.models.project_member import ProjectMember
+from app.services.project_function_service import validate_function
 from app.models.task import Task
 from app.models.meeting import Meeting
 from app.models.user import User
@@ -105,6 +106,7 @@ def serialize_task(task: Task, users: dict[UUID, User] | None = None) -> TaskRea
     return TaskRead(
         id=task.id,
         project_id=task.project_id,
+        function_id=task.function_id,
         meeting_id=task.meeting_id,
         title=task.title,
         description=task.description,
@@ -128,6 +130,7 @@ def list_project_tasks(
     db: Session,
     project_id: UUID,
     *,
+    function_id: UUID | None = None,
     current_user_id: UUID,
     search: str | None = None,
     status_filter: str | None = None,
@@ -142,6 +145,8 @@ def list_project_tasks(
     offset: int = 0,
 ) -> list[Task]:
     query = db.query(Task).filter(Task.project_id == project_id)
+    if function_id is not None:
+        query = query.filter(Task.function_id == function_id)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(or_(Task.title.ilike(pattern), Task.description.ilike(pattern)))
@@ -166,10 +171,12 @@ def list_project_tasks(
 
 
 def create_project_task(db: Session, project_id: UUID, payload: TaskCreate, *, created_by_user_id: UUID) -> Task:
+    validate_function(db, project_id, payload.function_id)
     validate_assignee(db, project_id, payload.assigned_to)
     validate_meeting(db, project_id, payload.meeting_id)
     task = Task(
         project_id=project_id,
+        function_id=payload.function_id,
         title=payload.title.strip(),
         description=clean_optional(payload.description),
         assigned_to=payload.assigned_to,
@@ -193,6 +200,8 @@ def update_project_task(db: Session, task: Task, payload: TaskUpdate, membership
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient event permissions")
     if "assigned_to" in updates:
         validate_assignee(db, task.project_id, updates["assigned_to"])
+    if "function_id" in updates:
+        validate_function(db, task.project_id, updates["function_id"])
     if "meeting_id" in updates:
         validate_meeting(db, task.project_id, updates["meeting_id"])
     for field in {"title", "description"}:
@@ -208,8 +217,11 @@ def update_project_task(db: Session, task: Task, payload: TaskUpdate, membership
     return task
 
 
-def task_summary(db: Session, project_id: UUID, *, current_user_id: UUID) -> TaskSummary:
-    tasks = db.query(Task).filter(Task.project_id == project_id).all()
+def task_summary(db: Session, project_id: UUID, *, current_user_id: UUID, function_id: UUID | None = None) -> TaskSummary:
+    query = db.query(Task).filter(Task.project_id == project_id)
+    if function_id is not None:
+        query = query.filter(Task.function_id == function_id)
+    tasks = query.all()
     total = len(tasks)
     completed = sum(1 for task in tasks if task.status == "DONE")
     cancelled = sum(1 for task in tasks if task.status == "CANCELLED")

@@ -24,6 +24,7 @@ TIMELINE_STATUSES = {"UPCOMING", "IN_PROGRESS", "COMPLETED", "CANCELLED"}
 
 
 class TimelineItemBase(BaseModel):
+    function_id: UUID | None = None
     title: str = Field(min_length=3, max_length=180)
     description: str | None = Field(default=None, max_length=2000)
     category: str = "PROGRAM"
@@ -63,6 +64,7 @@ class TimelineItemCreate(TimelineItemBase):
 
 
 class TimelineItemUpdate(BaseModel):
+    function_id: UUID | None = None
     title: str | None = Field(default=None, min_length=3, max_length=180)
     description: str | None = Field(default=None, max_length=2000)
     category: str | None = None
@@ -103,6 +105,7 @@ class TimelineConflictRead(BaseModel):
 
 
 class TimelineItemRead(BaseModel):
+    function_id: UUID | None = None
     id: UUID
     project_id: UUID
     title: str

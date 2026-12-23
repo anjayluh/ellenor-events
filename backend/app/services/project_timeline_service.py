@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import PROJECT_ADMIN_ROLES, TASKS_MANAGE_PERMISSION, ProjectRole, has_permission
 from app.models.project_member import ProjectMember
+from app.services.project_function_service import validate_function
 from app.models.timeline import ProjectTimelineItem
 from app.models.user import User
 from app.schemas.timeline import TimelineConflictRead, TimelineItemCreate, TimelineItemRead, TimelineItemUpdate, TimelineSummary, TimelineSummaryItem
@@ -117,6 +118,7 @@ def serialize_timeline_item(item: ProjectTimelineItem, users: dict[UUID, User] |
     return TimelineItemRead(
         id=item.id,
         project_id=item.project_id,
+        function_id=item.function_id,
         title=item.title,
         description=item.description,
         category=item.category,
@@ -154,6 +156,7 @@ def list_project_timeline_items(
     db: Session,
     project_id: UUID,
     *,
+    function_id: UUID | None = None,
     search: str | None = None,
     category: str | None = None,
     status_filter: str | None = None,
@@ -167,6 +170,8 @@ def list_project_timeline_items(
     offset: int = 0,
 ) -> list[ProjectTimelineItem]:
     query = db.query(ProjectTimelineItem).filter(ProjectTimelineItem.project_id == project_id)
+    if function_id is not None:
+        query = query.filter(ProjectTimelineItem.function_id == function_id)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(or_(ProjectTimelineItem.title.ilike(pattern), ProjectTimelineItem.description.ilike(pattern), ProjectTimelineItem.location.ilike(pattern), ProjectTimelineItem.notes.ilike(pattern)))
@@ -197,10 +202,12 @@ def list_project_timeline_items(
 
 
 def create_project_timeline_item(db: Session, project_id: UUID, payload: TimelineItemCreate, *, created_by_user_id: UUID) -> ProjectTimelineItem:
+    validate_function(db, project_id, payload.function_id)
     validate_assignee(db, project_id, payload.assignee_user_id)
     start_at, end_at = validate_time_range(payload.start_at, payload.end_at)
     item = ProjectTimelineItem(
         project_id=project_id,
+        function_id=payload.function_id,
         title=payload.title.strip(),
         description=clean_optional(payload.description),
         category=payload.category,
@@ -220,6 +227,8 @@ def create_project_timeline_item(db: Session, project_id: UUID, payload: Timelin
 
 def update_project_timeline_item(db: Session, item: ProjectTimelineItem, payload: TimelineItemUpdate) -> ProjectTimelineItem:
     updates = payload.model_dump(exclude_unset=True)
+    if "function_id" in updates:
+        validate_function(db, item.project_id, updates["function_id"])
     if "assignee_user_id" in updates:
         validate_assignee(db, item.project_id, updates["assignee_user_id"])
     for field in {"title", "category", "status"}:
@@ -256,8 +265,11 @@ def timeline_summary_item(item: ProjectTimelineItem, users: dict[UUID, User]) ->
     )
 
 
-def timeline_summary(db: Session, project_id: UUID) -> TimelineSummary:
-    items = db.query(ProjectTimelineItem).filter(ProjectTimelineItem.project_id == project_id).order_by(ProjectTimelineItem.start_at.asc(), ProjectTimelineItem.sort_order.asc()).all()
+def timeline_summary(db: Session, project_id: UUID, *, function_id: UUID | None = None) -> TimelineSummary:
+    query = db.query(ProjectTimelineItem).filter(ProjectTimelineItem.project_id == project_id)
+    if function_id is not None:
+        query = query.filter(ProjectTimelineItem.function_id == function_id)
+    items = query.order_by(ProjectTimelineItem.start_at.asc(), ProjectTimelineItem.sort_order.asc()).all()
     current = now_utc()
     statuses = [effective_status(item, current_time=current) for item in items]
     active_items = [item for item in items if item.status != "CANCELLED"]

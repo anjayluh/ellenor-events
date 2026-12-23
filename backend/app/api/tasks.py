@@ -26,6 +26,7 @@ router = APIRouter()
 def list_tasks(
     project_id: UUID,
     search: str | None = None,
+    function_id: UUID | None = None,
     status_filter: str | None = Query(default=None, alias="status"),
     priority: str | None = None,
     category: str | None = None,
@@ -44,6 +45,7 @@ def list_tasks(
     tasks = list_project_tasks(
         db,
         project_id,
+        function_id=function_id,
         current_user_id=membership.user_id,
         search=search,
         status_filter=status_filter,
@@ -64,8 +66,8 @@ def list_tasks(
 
 
 @router.get("/summary", response_model=TaskSummary)
-def get_task_summary(project_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
-    return task_summary(db, project_id, current_user_id=membership.user_id)
+def get_task_summary(project_id: UUID, function_id: UUID | None = None, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+    return task_summary(db, project_id, current_user_id=membership.user_id, function_id=function_id)
 
 
 @router.get("/assignees", response_model=list[TaskAssigneeRead])
