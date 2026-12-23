@@ -244,6 +244,9 @@ function FunctionWorkspace({ project }: { project: Project }) {
               {counts ? <p>{(results?.PENDING ?? 0) + (results?.ATTENDING ?? 0) + (results?.DECLINED ?? 0)} invited · {results?.ATTENDING ?? 0} attending · {results?.DECLINED ?? 0} declined · {results?.PENDING ?? 0} awaiting RSVP</p> : null}
             </div>
             <div className="buttonRow">
+              <Link className="secondaryButton" href={`/timeline?project=${project.id}&function=${item.id}`}>Programme</Link>
+              <Link className="secondaryButton" href={`/tasks?project=${project.id}&function=${item.id}`}>Checklist</Link>
+              {["FULL_ACCESS", "SUMMARY_ACCESS"].includes(project.budget_visibility_mode ?? "") ? <Link className="secondaryButton" href={`/budget?project=${project.id}&function=${item.id}`}>Budget</Link> : null}
               {canManageGuests ? <button className="secondaryButton" type="button" aria-expanded={active?.id === item.id} onClick={() => setSelected(active?.id === item.id ? "" : item.id)}>{active?.id === item.id ? "Close guest list" : "Manage function guests"}</button> : null}
               {canEdit ? <button className="ghostButton" type="button" onClick={() => { const { id, ...details } = item; setDraft(details); setEditing(id); }}>Edit function</button> : null}
             </div>

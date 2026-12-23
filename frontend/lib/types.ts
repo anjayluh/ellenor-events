@@ -155,6 +155,7 @@ export type BudgetLineItem = {
 };
 
 export type ProjectBudgetItem = {
+  function_id?: string | null;
   id: string;
   project_id: string;
   name: string;
@@ -241,6 +242,7 @@ export type ProjectVendorOption = {
 export type TimelineStatus = "UPCOMING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
 export type TimelineItem = {
+  function_id?: string | null;
   id: string;
   project_id: string;
   title: string;

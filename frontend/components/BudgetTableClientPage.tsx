@@ -6,10 +6,12 @@ import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import type { BudgetItemSummary, Project, ProjectBudgetCategory, ProjectBudgetItem, ProjectVendorOption } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
+import { FunctionScopeSelect, initialFunctionScope, scopeQuery, useFunctionOptions } from "./FunctionScopeSelect";
 import { StateBlock } from "./StateBlock";
 
 type BudgetStatus = "PLANNED" | "QUOTED" | "COMMITTED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED";
 type BudgetForm = {
+  function_id: string;
   name: string;
   category_id: string;
   category: string;
@@ -24,8 +26,9 @@ type BudgetForm = {
   status: BudgetStatus;
   notes: string;
 };
-type BudgetFilters = { search: string; category: string; status: string; vendor_id: string; payment_filter: string; overdue: boolean };
+type BudgetFilters = { function_id: string; search: string; category: string; status: string; vendor_id: string; payment_filter: string; overdue: boolean };
 type BudgetPayload = {
+  function_id: string | null;
   name: string;
   category_id: string | null;
   category: string;
@@ -43,8 +46,8 @@ type BudgetPayload = {
 type CategoryForm = { name: string; description: string; sort_order: string };
 type CategoryPayload = { name: string; description: string | null; sort_order: number };
 
-const emptyForm: BudgetForm = { name: "", category_id: "", category: "", description: "", vendor_id: "", planned_amount: "0", committed_amount: "0", actual_amount: "0", paid_amount: "0", currency: "UGX", due_date: "", status: "PLANNED", notes: "" };
-const emptyFilters: BudgetFilters = { search: "", category: "", status: "", vendor_id: "", payment_filter: "", overdue: false };
+const emptyForm: BudgetForm = { function_id: "", name: "", category_id: "", category: "", description: "", vendor_id: "", planned_amount: "0", committed_amount: "0", actual_amount: "0", paid_amount: "0", currency: "UGX", due_date: "", status: "PLANNED", notes: "" };
+const emptyFilters: BudgetFilters = { function_id: "", search: "", category: "", status: "", vendor_id: "", payment_filter: "", overdue: false };
 const emptyCategoryForm: CategoryForm = { name: "", description: "", sort_order: "0" };
 const budgetCategories = ["Venue", "Catering", "Decor", "Photography", "Videography", "Attire", "Makeup", "Hair", "Transport", "Cake", "Entertainment", "Invitations", "Gifts", "Ceremony", "Reception", "Planner / Coordinator", "Other"];
 const budgetStatuses: Array<{ value: BudgetStatus; label: string; hint: string }> = [
@@ -87,6 +90,7 @@ function statusHint(value: string) {
 
 function buildQuery(filters: BudgetFilters) {
   const params = new URLSearchParams();
+  if (filters.function_id) params.set("function_id", filters.function_id);
   if (filters.search.trim()) params.set("search", filters.search.trim());
   if (filters.category.trim()) params.set("category", filters.category.trim());
   if (filters.status.trim()) params.set("status", filters.status.trim());
@@ -104,6 +108,7 @@ function normalizeApiMessage(error: unknown) {
 function toPayload(form: BudgetForm, categoryId: string | null): BudgetPayload {
   return {
     name: form.name.trim(),
+    function_id: form.function_id || null,
     category_id: categoryId,
     category: form.category.trim(),
     description: form.description.trim() || null,
@@ -122,6 +127,7 @@ function toPayload(form: BudgetForm, categoryId: string | null): BudgetPayload {
 function formFromItem(item: ProjectBudgetItem): BudgetForm {
   return {
     name: item.name,
+    function_id: item.function_id ?? "",
     category_id: item.category_id ?? "",
     category: item.category,
     description: item.description ?? "",
@@ -153,22 +159,29 @@ function validateForm(form: BudgetForm) {
 
 export function BudgetTableClientPage() {
   const { projects, project, state, message, selectProject, reload } = useActiveProject();
+  const functionOptions = useFunctionOptions(project?.id);
   const [items, setItems] = useState<ProjectBudgetItem[]>([]);
   const [summary, setSummary] = useState<BudgetItemSummary | null>(null);
   const [vendors, setVendors] = useState<ProjectVendorOption[]>([]);
   const [categories, setCategories] = useState<ProjectBudgetCategory[]>([]);
-  const [form, setForm] = useState<BudgetForm>(emptyForm);
+  const [form, setForm] = useState<BudgetForm>(() => ({ ...emptyForm, function_id: initialFunctionScope() }));
   const [categoryForm, setCategoryForm] = useState<CategoryForm>(emptyCategoryForm);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
-  const [filters, setFilters] = useState<BudgetFilters>(emptyFilters);
+  const [filters, setFilters] = useState<BudgetFilters>(() => ({ ...emptyFilters, function_id: initialFunctionScope() }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("Track planned costs, commitments, deposits, balances, and upcoming payment dates for this event.");
   const [processing, setProcessing] = useState<string | null>(null);
 
+  useEffect(() => {
+    const functionId = initialFunctionScope();
+    setFilters((current) => ({ ...current, function_id: functionId }));
+    setForm((current) => ({ ...current, function_id: functionId }));
+  }, [project?.id]);
+
   const loadBudget = useCallback(async (activeProject: Project, nextFilters: BudgetFilters) => {
     const [nextItems, nextSummary, nextVendors, nextCategories] = await Promise.all([
       apiGet<ProjectBudgetItem[]>(`/projects/${activeProject.id}/budget/items${buildQuery(nextFilters)}`),
-      apiGet<BudgetItemSummary>(`/projects/${activeProject.id}/budget/summary`),
+      apiGet<BudgetItemSummary>(`/projects/${activeProject.id}/budget/summary${scopeQuery(nextFilters.function_id)}`),
       apiGet<ProjectVendorOption[]>(`/projects/${activeProject.id}/vendors`),
       apiGet<ProjectBudgetCategory[]>(`/projects/${activeProject.id}/budget/categories`)
     ]);
@@ -226,7 +239,7 @@ export function BudgetTableClientPage() {
     try {
       if (editingId) await apiPatch<ProjectBudgetItem, BudgetPayload>(`/projects/${project.id}/budget/${editingId}`, toPayload(form, selectedCategoryId));
       else await apiPost<ProjectBudgetItem, BudgetPayload>(`/projects/${project.id}/budget`, toPayload(form, selectedCategoryId));
-      setForm(emptyForm);
+      setForm({ ...emptyForm, function_id: filters.function_id });
       setEditingId(null);
       setNotice(editingId ? "Budget item updated." : "Budget item added.");
       await loadBudget(project, filters);
@@ -307,6 +320,7 @@ export function BudgetTableClientPage() {
   return (
     <>
       <EventScopedHeader projects={projects} project={project} onSelect={selectProject} />
+      {filters.function_id ? <p className="badge softBadge">Showing {functionOptions.find((item) => item.id === filters.function_id)?.name ?? "selected function"}</p> : null}
       <section className="grid fourColumns">
         <article className="metric"><span>Planned</span><strong>{formatMoney(summary?.total_planned ?? 0, summary?.currency)}</strong><p>{summary?.total_items ?? 0} budget item{summary?.total_items === 1 ? "" : "s"}</p></article>
         <article className="metric"><span>Committed</span><strong>{formatMoney(summary?.total_committed ?? 0, summary?.currency)}</strong><p>{committedProgress}% of planned budget committed</p></article>
@@ -383,6 +397,7 @@ export function BudgetTableClientPage() {
             <form className="stack" onSubmit={saveItem}>
               <label className="formField">Item name<input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Reception catering" aria-invalid={Boolean(nameError)} />{nameError ? <span className="errorText">{nameError}</span> : <span className="helperText">Required. Use a name your planning team will recognize.</span>}</label>
               <div className="grid twoColumns compactGrid">
+                <FunctionScopeSelect options={functionOptions} value={form.function_id} onChange={(value) => setForm((current) => ({ ...current, function_id: value }))} />
                 <label className="formField">Category<input list="budget-categories" value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value, category_id: categories.find((category) => category.name === event.target.value)?.id ?? "" }))} placeholder="Catering" aria-invalid={Boolean(categoryError)} />{categoryError ? <span className="errorText">{categoryError}</span> : null}</label>
                 <label className="formField">Vendor<select value={form.vendor_id} onChange={(event) => setForm((current) => ({ ...current, vendor_id: event.target.value }))}><option value="">No vendor linked</option>{vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name} · {vendorCategoryLabel(vendor.category)}</option>)}</select><span className="helperText">Link this cost to an event vendor so the vendor page can summarize payments and balances.</span></label>
               </div>
@@ -419,6 +434,7 @@ export function BudgetTableClientPage() {
         </div>
         <div className="filterGrid">
           <label className="formField">Search<input value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Search item, category, notes" /></label>
+          <FunctionScopeSelect filter options={functionOptions} value={filters.function_id} onChange={(value) => setFilters((current) => ({ ...current, function_id: value }))} />
           <label className="formField">Category<select value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}><option value="">All categories</option>{categoryNames.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
           <label className="formField">Status<select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}><option value="">All statuses</option>{budgetStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
           <label className="formField">Payment<select value={filters.payment_filter} onChange={(event) => setFilters((current) => ({ ...current, payment_filter: event.target.value }))}><option value="">All payments</option><option value="paid">Paid</option><option value="unpaid">Unpaid balance</option></select></label>
@@ -431,7 +447,7 @@ export function BudgetTableClientPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td><strong>{item.name}</strong><small>{item.category}{item.description ? ` · ${item.description}` : ""}</small></td>
+                  <td><strong>{item.name}</strong><small>{functionOptions.find((option) => option.id === item.function_id)?.name ?? "Event-wide"} · {item.category}{item.description ? ` · ${item.description}` : ""}</small></td>
                   <td>{item.vendor_id && item.vendor_name ? <Link href={`/vendors?project=${project.id}`}>{item.vendor_name}</Link> : "Not linked"}</td>
                   <td><span className={item.status === "PAID" ? "badge successBadge" : item.is_overdue ? "badge warningBadge" : "badge softBadge"}>{statusLabel(item.status)}</span></td>
                   <td>{formatMoney(item.planned_amount, item.currency)}</td>

@@ -6,12 +6,14 @@ import { formatDate } from "../lib/customer-display";
 import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
+import { FunctionScopeSelect, initialFunctionScope, scopeQuery, useFunctionOptions } from "./FunctionScopeSelect";
 import { StateBlock } from "./StateBlock";
 
 type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 type TaskCategory = "GENERAL" | "PROGRAM" | "FINANCE" | "GUESTS" | "VENDORS" | "LOGISTICS" | "VENUE" | "DECOR" | "COMMUNICATION" | "FAMILY" | "COMMITTEE";
 type Task = {
+  function_id?: string | null;
   id: string;
   project_id: string;
   title: string;
@@ -30,12 +32,12 @@ type Task = {
 };
 type TaskSummary = { project_id: string; total: number; todo: number; in_progress: number; completed: number; cancelled: number; overdue: number; due_today: number; due_soon: number; high_priority_outstanding: number; completion_percentage: number; my_tasks: number };
 type TaskAssignee = { user_id: string; name?: string | null; email?: string | null; role: string };
-type TaskForm = { title: string; description: string; status: TaskStatus; priority: TaskPriority; category: TaskCategory; assigned_to: string; due_date: string };
-type TaskFilters = { search: string; status: string; priority: string; category: string; assignee: string; preset: string };
-type TaskPayload = { title: string; description: string | null; status: TaskStatus; priority: TaskPriority; category: TaskCategory; assigned_to: string | null; due_date: string | null };
+type TaskForm = { function_id: string; title: string; description: string; status: TaskStatus; priority: TaskPriority; category: TaskCategory; assigned_to: string; due_date: string };
+type TaskFilters = { function_id: string; search: string; status: string; priority: string; category: string; assignee: string; preset: string };
+type TaskPayload = { function_id: string | null; title: string; description: string | null; status: TaskStatus; priority: TaskPriority; category: TaskCategory; assigned_to: string | null; due_date: string | null };
 
-const emptyForm: TaskForm = { title: "", description: "", status: "TODO", priority: "MEDIUM", category: "GENERAL", assigned_to: "", due_date: "" };
-const emptyFilters: TaskFilters = { search: "", status: "", priority: "", category: "", assignee: "", preset: "all" };
+const emptyForm: TaskForm = { function_id: "", title: "", description: "", status: "TODO", priority: "MEDIUM", category: "GENERAL", assigned_to: "", due_date: "" };
+const emptyFilters: TaskFilters = { function_id: "", search: "", status: "", priority: "", category: "", assignee: "", preset: "all" };
 const statuses: Array<{ value: TaskStatus; label: string }> = [{ value: "TODO", label: "To Do" }, { value: "IN_PROGRESS", label: "In Progress" }, { value: "DONE", label: "Completed" }, { value: "CANCELLED", label: "Cancelled" }];
 const priorities: Array<{ value: TaskPriority; label: string }> = [{ value: "LOW", label: "Low" }, { value: "MEDIUM", label: "Medium" }, { value: "HIGH", label: "High" }, { value: "URGENT", label: "Urgent" }];
 const categories: Array<{ value: TaskCategory; label: string }> = [
@@ -87,6 +89,7 @@ function normalizeApiMessage(error: unknown) {
 function toPayload(form: TaskForm): TaskPayload {
   return {
     title: form.title.trim(),
+    function_id: form.function_id || null,
     description: form.description.trim() || null,
     status: form.status,
     priority: form.priority,
@@ -99,6 +102,7 @@ function toPayload(form: TaskForm): TaskPayload {
 function formFromTask(task: Task): TaskForm {
   return {
     title: task.title,
+    function_id: task.function_id ?? "",
     description: task.description ?? "",
     status: task.status,
     priority: task.priority,
@@ -110,6 +114,7 @@ function formFromTask(task: Task): TaskForm {
 
 function buildQuery(filters: TaskFilters) {
   const params = new URLSearchParams();
+  if (filters.function_id) params.set("function_id", filters.function_id);
   if (filters.search.trim()) params.set("search", filters.search.trim());
   if (filters.priority) params.set("priority", filters.priority);
   if (filters.category) params.set("category", filters.category);
@@ -130,20 +135,27 @@ function buildQuery(filters: TaskFilters) {
 
 export function TasksClientPage() {
   const { projects, project, state, message, selectProject, reload } = useActiveProject();
+  const functionOptions = useFunctionOptions(project?.id);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [summary, setSummary] = useState<TaskSummary | null>(null);
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
-  const [form, setForm] = useState<TaskForm>(emptyForm);
+  const [form, setForm] = useState<TaskForm>(() => ({ ...emptyForm, function_id: initialFunctionScope() }));
   const [editForm, setEditForm] = useState<TaskForm>(emptyForm);
-  const [filters, setFilters] = useState<TaskFilters>(emptyFilters);
+  const [filters, setFilters] = useState<TaskFilters>(() => ({ ...emptyFilters, function_id: initialFunctionScope() }));
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [notice, setNotice] = useState("Create clear responsibilities for the event team without adding noise.");
   const [processing, setProcessing] = useState<string | null>(null);
 
+  useEffect(() => {
+    const functionId = initialFunctionScope();
+    setFilters((current) => ({ ...current, function_id: functionId }));
+    setForm((current) => ({ ...current, function_id: functionId }));
+  }, [project?.id]);
+
   const loadTasks = useCallback(async (activeProject: Project, nextFilters: TaskFilters) => {
     const [nextTasks, nextSummary, nextAssignees] = await Promise.all([
       apiGet<Task[]>(`/projects/${activeProject.id}/tasks${buildQuery(nextFilters)}`),
-      apiGet<TaskSummary>(`/projects/${activeProject.id}/tasks/summary`),
+      apiGet<TaskSummary>(`/projects/${activeProject.id}/tasks/summary${scopeQuery(nextFilters.function_id)}`),
       apiGet<TaskAssignee[]>(`/projects/${activeProject.id}/tasks/assignees`)
     ]);
     setTasks(nextTasks);
@@ -171,7 +183,7 @@ export function TasksClientPage() {
     setNotice("Creating task...");
     try {
       await apiPost<Task, TaskPayload>(`/projects/${project.id}/tasks`, toPayload(form));
-      setForm(emptyForm);
+      setForm({ ...emptyForm, function_id: filters.function_id });
       setNotice("Task created. Keep statuses updated as plans move forward.");
       await loadTasks(project, filters);
     } catch (error) {
@@ -235,6 +247,7 @@ export function TasksClientPage() {
   return (
     <>
       <EventScopedHeader projects={projects} project={project} onSelect={selectProject} />
+      {filters.function_id ? <p className="badge softBadge">Showing {functionOptions.find((item) => item.id === filters.function_id)?.name ?? "selected function"}</p> : null}
       <section className="grid fourColumns">
         <article className="metric"><span>Total tasks</span><strong>{summary?.total ?? 0}</strong><p>{summary?.my_tasks ?? 0} assigned to you</p></article>
         <article className="metric"><span>In progress</span><strong>{summary?.in_progress ?? 0}</strong><p>{summary?.todo ?? 0} still to do</p></article>
@@ -257,6 +270,7 @@ export function TasksClientPage() {
               <label className="formField">Title<input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="Confirm reception programme" aria-invalid={Boolean(titleError)} />{titleError ? <span className="errorText">{titleError}</span> : <span className="helperText">Make it specific enough for someone to act.</span>}</label>
               <label className="formField">Description<input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} placeholder="Optional context, family contact, or expected outcome" /></label>
               <div className="grid twoColumns compactGrid">
+                <FunctionScopeSelect options={functionOptions} value={form.function_id} onChange={(value) => setForm((current) => ({ ...current, function_id: value }))} />
                 <label className="formField">Category<select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as TaskCategory }))}>{categories.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}</select></label>
                 <label className="formField">Priority<select value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value as TaskPriority }))}>{priorities.map((priority) => <option value={priority.value} key={priority.value}>{priority.label}</option>)}</select></label>
               </div>
@@ -278,6 +292,7 @@ export function TasksClientPage() {
             <label className="formField">Search<input value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Task title or description" /></label>
             <div className="grid twoColumns compactGrid">
               <label className="formField">Priority<select value={filters.priority} onChange={(event) => setFilters((current) => ({ ...current, priority: event.target.value }))}><option value="">All priorities</option>{priorities.map((priority) => <option value={priority.value} key={priority.value}>{priority.label}</option>)}</select></label>
+          <FunctionScopeSelect filter options={functionOptions} value={filters.function_id} onChange={(value) => setFilters((current) => ({ ...current, function_id: value }))} />
               <label className="formField">Category<select value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}><option value="">All categories</option>{categories.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}</select></label>
             </div>
             <label className="formField">Assignee<select value={filters.assignee} onChange={(event) => setFilters((current) => ({ ...current, assignee: event.target.value }))}><option value="">Anyone</option>{assignees.map((assignee) => <option value={assignee.user_id} key={assignee.user_id}>{assigneeLabel(assignee)}</option>)}</select></label>
@@ -295,7 +310,7 @@ export function TasksClientPage() {
               <tbody>
                 {tasks.map((task) => (
                   <tr key={task.id}>
-                    <td>{editingTaskId === task.id ? <div className="stack"><input value={editForm.title} onChange={(event) => setEditForm((current) => ({ ...current, title: event.target.value }))} /><input value={editForm.description} onChange={(event) => setEditForm((current) => ({ ...current, description: event.target.value }))} /></div> : <><strong>{task.title}</strong>{task.description ? <small>{task.description}</small> : null}</>}</td>
+                    <td>{editingTaskId === task.id ? <div className="stack"><input value={editForm.title} onChange={(event) => setEditForm((current) => ({ ...current, title: event.target.value }))} /><input value={editForm.description} onChange={(event) => setEditForm((current) => ({ ...current, description: event.target.value }))} /><FunctionScopeSelect options={functionOptions} value={editForm.function_id} onChange={(value) => setEditForm((current) => ({ ...current, function_id: value }))} /></div> : <><strong>{task.title}</strong><small>{functionOptions.find((item) => item.id === task.function_id)?.name ?? "Event-wide"}</small>{task.description ? <small>{task.description}</small> : null}</>}</td>
                     <td>{editingTaskId === task.id ? <div className="stack"><select value={editForm.status} onChange={(event) => setEditForm((current) => ({ ...current, status: event.target.value as TaskStatus }))}>{statuses.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}</select><select value={editForm.priority} onChange={(event) => setEditForm((current) => ({ ...current, priority: event.target.value as TaskPriority }))}>{priorities.map((priority) => <option value={priority.value} key={priority.value}>{priority.label}</option>)}</select><select value={editForm.category} onChange={(event) => setEditForm((current) => ({ ...current, category: event.target.value as TaskCategory }))}>{categories.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}</select></div> : <><span className={task.status === "DONE" ? "badge successBadge" : task.status === "CANCELLED" ? "badge warningBadge" : "badge softBadge"}>{statuses.find((status) => status.value === task.status)?.label ?? titleCase(task.status)}</span><small>{titleCase(task.priority)} priority · {titleCase(task.category)}</small></>}</td>
                     <td>{editingTaskId === task.id ? <select value={editForm.assigned_to} onChange={(event) => setEditForm((current) => ({ ...current, assigned_to: event.target.value }))}><option value="">Unassigned</option>{assignees.map((assignee) => <option value={assignee.user_id} key={assignee.user_id}>{assigneeLabel(assignee)}</option>)}</select> : taskAssignee(task)}</td>
                     <td>{editingTaskId === task.id ? <input type="date" value={editForm.due_date} onChange={(event) => setEditForm((current) => ({ ...current, due_date: event.target.value }))} /> : <><strong>{task.due_date ? formatDate(task.due_date) : "No date"}</strong>{task.is_overdue ? <small className="errorText">Overdue</small> : task.is_due_soon ? <small>Due soon</small> : null}</>}</td>
