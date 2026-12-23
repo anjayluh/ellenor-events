@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { BudgetPreview } from "./BudgetPreview";
 import { apiGet, apiPatch, apiPost } from "../lib/api";
 import { formatDate } from "../lib/customer-display";
+import { formatFunctionTime, type EventFunction } from "../lib/event-functions";
 import type { BudgetItemSummary, CommunicationSummary, DocumentSummary, Meeting, MeetingSummary, Project, ProjectRole, TimelineSummary } from "../lib/types";
 
 const EVENT_ADMIN_ROLES: ProjectRole[] = ["OWNER", "PARTNER", "COMMITTEE_CHAIR"];
@@ -20,6 +21,7 @@ type TaskSummary = { total: number; todo: number; in_progress: number; completed
 type EventOverviewData = {
   budget: BudgetItemSummary | null;
   guestSummary: GuestInviteSummary | null;
+  functions: EventFunction[] | null;
   inviteAnalytics: InviteAnalytics | null;
   taskSummary: TaskSummary | null;
   timelineSummary: TimelineSummary | null;
@@ -35,6 +37,7 @@ type EventOverviewData = {
 const emptyOverviewData: EventOverviewData = {
   budget: null,
   guestSummary: null,
+  functions: null,
   inviteAnalytics: null,
   taskSummary: null,
   timelineSummary: null,
@@ -107,7 +110,7 @@ export function EventDashboard({ project }: { project: Project }) {
     let isMounted = true;
     const projectId = currentProject.id;
     async function loadOverview() {
-      const [budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors] = await Promise.all([
+      const [budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors, functions] = await Promise.all([
         safeGet<BudgetItemSummary | null>(`/projects/${projectId}/budget/summary`, null),
         safeGet<GuestInviteSummary | null>(`/projects/${projectId}/guests/summary`, null),
         safeGet<InviteAnalytics | null>(`/invites/projects/${projectId}/analytics`, null),
@@ -119,10 +122,11 @@ export function EventDashboard({ project }: { project: Project }) {
         safeGet<MeetingSummary | null>(`/projects/${projectId}/meetings/summary`, null),
         safeGet<Member[]>(`/projects/${projectId}/members`, []),
         safeGet<Task[]>(`/projects/${projectId}/tasks`, []),
-        safeGet<Vendor[]>(`/projects/${projectId}/vendors`, [])
+        safeGet<Vendor[]>(`/projects/${projectId}/vendors`, []),
+        safeGet<EventFunction[] | null>(`/projects/${projectId}/functions`, null),
       ]);
       if (isMounted) {
-        setOverviewData({ budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors });
+        setOverviewData({ budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors, functions });
       }
     }
     void loadOverview();
@@ -139,6 +143,13 @@ export function EventDashboard({ project }: { project: Project }) {
   const vendorOutstandingBalance = overviewData.vendors.reduce((total, vendor) => total + Number(vendor.financial_summary?.outstanding_total ?? 0), 0);
   const budgetBalance = overviewData.budget ? Number(overviewData.budget.total_outstanding ?? 0) : null;
   const dashboardTimelineItem = overviewData.timelineSummary?.current_item ?? overviewData.timelineSummary?.next_item ?? null;
+  const eatToday = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const nextFunction = (overviewData.functions ?? [])
+    .flatMap((item) => {
+      const time = item.starts_at ? Date.parse(item.starts_at) : item.event_date ? Date.parse(`${item.event_date}T00:00:00+03:00`) : NaN;
+      return (item.starts_at ? time >= Date.now() : Boolean(item.event_date && item.event_date >= eatToday)) ? [{ item, time }] : [];
+    })
+    .sort((first, second) => first.time - second.time)[0]?.item;
   const guestRsvpResponses = overviewData.guestSummary?.rsvp_responses ?? overviewData.guestSummary?.responded ?? 0;
   const guestRsvpProgress = overviewData.guestSummary?.total ? Math.round((guestRsvpResponses / overviewData.guestSummary.total) * 100) : 0;
   const planningAreas = [
@@ -263,7 +274,7 @@ export function EventDashboard({ project }: { project: Project }) {
           </div>
           {overviewData.guestSummary ? (
             <div>
-              <p className="helperText">Guest RSVP completion</p>
+              <p className="helperText">Event-wide RSVP completion (function responses are tracked separately)</p>
               <div className="progressTrack" aria-label="Guest RSVP completion"><div className="progressFill" style={{ width: `${guestRsvpProgress}%` }} /></div>
               <p>{overviewData.guestSummary.attending} attending · {overviewData.guestSummary.pending_rsvp} pending · {guestRsvpProgress}% responded</p>
             </div>
@@ -293,6 +304,7 @@ export function EventDashboard({ project }: { project: Project }) {
             <Link className="ghostButton" data-icon="↗" href={`/meetings?project=${currentProject.id}`}>Meetings</Link>
             {canEditBudget || visibility !== "NO_ACCESS" ? <Link className="ghostButton" data-icon="↗" href={`/budget?project=${currentProject.id}`}>{canEditBudget ? "Manage budget" : "View budget"}</Link> : null}
             {canManageGuests ? <Link className="ghostButton" data-icon="↗" href={`/guests?project=${currentProject.id}`}>Manage Guests</Link> : null}
+            <Link className="ghostButton" data-icon="↗" href={`/functions?project=${currentProject.id}`}>View Event Functions</Link>
             {canManageVendors ? <Link className="ghostButton" data-icon="↗" href={`/vendors?project=${currentProject.id}`}>Manage Vendors</Link> : null}
             {canCoordinate ? <Link className="ghostButton" data-icon="↗" href={`/tasks?project=${currentProject.id}`}>Manage Tasks</Link> : null}
             <Link className="ghostButton" data-icon="↗" href={`/timeline?project=${currentProject.id}`}>View Timeline</Link>
@@ -306,6 +318,10 @@ export function EventDashboard({ project }: { project: Project }) {
         <article className="panel resourceCard attentionPanel">
           <p className="eyebrow">Needs attention</p>
           <h2>Upcoming and open items</h2>
+          {nextFunction ? <Link className="attentionItem" href={`/functions?project=${currentProject.id}&function=${nextFunction.id}`}>
+            <strong>Next function: {nextFunction.name}</strong>
+            <span>{nextFunction.starts_at ? `${formatFunctionTime(nextFunction.starts_at)} EAT` : formatDate(nextFunction.event_date)}{nextFunction.venue ? ` · ${nextFunction.venue}` : ""}</span>
+          </Link> : overviewData.functions?.length === 0 && canEditEvent ? <p><Link href={`/functions?project=${currentProject.id}`}>Add your first function</Link> to see it here.</p> : null}
           {attentionItems.length ? (
             <div className="attentionList">
               {attentionItems.map((item) => (

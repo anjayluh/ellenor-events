@@ -31,7 +31,7 @@ function userFacingMessage(status: number, detail: unknown): string {
   const normalized = raw.toLowerCase();
   if (normalized.includes("invalid email or password") || normalized.includes("invalid credentials")) return "The email or password does not match. Please try again.";
   if (normalized.includes("already confirmed") || normalized.includes("already verified") || normalized.includes("confirmed ellenor events account") || normalized.includes("confirmed account")) return "Your email is already confirmed. Please sign in instead.";
-  if (status === 409 || normalized.includes("already registered") || normalized.includes("already exists")) {
+  if (normalized.includes("already registered") || (normalized.includes("already exists") && normalized.includes("email"))) {
     return "An account already exists with this email. Choose Sign in instead. If you have not confirmed it yet, check your email for the confirmation link first.";
   }
   if (normalized.includes("supabase auth rejected account creation")) {
@@ -75,7 +75,7 @@ function userFacingMessage(status: number, detail: unknown): string {
 }
 
 function isPublicPath(path: string) {
-  return path.startsWith("/auth/") || path.startsWith("/catalog/") || path === "/invites/accept" || /^\/invites\/[^/]+$/.test(path) || /^\/guest-invites\/[^/]+$/.test(path) || /^\/guest-invites\/[^/]+\/respond$/.test(path) || /^\/guest-rsvps\/[^/]+$/.test(path) || /^\/guest-rsvps\/[^/]+\/respond$/.test(path);
+  return path.startsWith("/auth/") || path.startsWith("/catalog/") || path === "/invites/accept" || /^\/invites\/[^/]+$/.test(path) || /^\/guest-invites\/[^/]+$/.test(path) || /^\/guest-invites\/[^/]+\/respond$/.test(path) || /^\/guest-rsvps\/[^/]+(?:\/(?:functions\/[^/]+\/)?respond)?$/.test(path);
 }
 
 function resolveAccessToken(path: string, token?: string): string | null {

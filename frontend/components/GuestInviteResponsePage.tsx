@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "../lib/api";
 import { formatDate } from "../lib/customer-display";
+import { formatFunctionTime, type EventFunction } from "../lib/event-functions";
 import { StateBlock } from "./StateBlock";
 
 type RsvpStatus = "PENDING" | "ATTENDING" | "NOT_ATTENDING";
+type FunctionRsvp = "PENDING" | "ATTENDING" | "DECLINED";
+type InvitedFunction = Pick<EventFunction, "id" | "name" | "event_date" | "starts_at" | "ends_at" | "venue"> & { rsvp_status: FunctionRsvp };
 
 type GuestInvite = {
   token: string;
@@ -18,6 +21,7 @@ type GuestInvite = {
   rsvp_attendee_count: number;
   rsvp_note?: string | null;
   responded_at?: string | null;
+  functions?: InvitedFunction[] | null;
 };
 
 function statusText(status: RsvpStatus) {
@@ -74,8 +78,48 @@ export function GuestInviteResponsePage({ token }: { token: string }) {
     }
   }
 
+  async function respondToFunction(functionId: string, rsvp_status: Exclude<FunctionRsvp, "PENDING">) {
+    setProcessing(functionId);
+    setNotice("");
+    try {
+      const updated = await apiPost<InvitedFunction, { rsvp_status: FunctionRsvp }>(`/guest-rsvps/${token}/functions/${functionId}/respond`, { rsvp_status });
+      setInvite((current) => current ? { ...current, functions: current.functions?.map((item) => item.id === updated.id ? updated : item) } : current);
+      setNotice(`Your response for ${updated.name} has been saved.`);
+    } catch {
+      setNotice("We couldn't save this response. Try again. If the link has changed, ask your host for the latest invitation.");
+    } finally {
+      setProcessing(null);
+    }
+  }
+
   if (loadState === "loading") return <StateBlock title="Loading invitation" message="We are opening your Ellenor Events invitation." />;
   if (loadState === "missing" || !invite) return <StateBlock title="Invitation not found" message="This invitation may have been changed, removed, or copied incorrectly. Please ask your event host to resend the invitation." />;
+
+  if (invite.functions) {
+    return (
+      <section className="grid">
+        <article className="hero compact">
+          <p className="eyebrow">Private event invitation</p>
+          <h1>{invite.recipient_name}, you are invited</h1>
+          <p>{invite.event_title} · Please respond separately for each function below.</p>
+        </article>
+        {invite.functions.map((item) => (
+          <article key={item.id} className="panel">
+            <h2>{item.name}</h2>
+            {item.starts_at ? <p>{formatFunctionTime(item.starts_at)} EAT</p> : item.event_date ? <p>{formatDate(item.event_date)}</p> : null}
+            {item.venue ? <p>{item.venue}</p> : null}
+            <p className="badge softBadge">{statusText(item.rsvp_status === "DECLINED" ? "NOT_ATTENDING" : item.rsvp_status)}</p>
+            <div className="buttonRow">
+              <button type="button" className="primaryButton" disabled={Boolean(processing)} onClick={() => void respondToFunction(item.id, "ATTENDING")}>I will attend</button>
+              <button type="button" className="secondaryButton" disabled={Boolean(processing)} onClick={() => void respondToFunction(item.id, "DECLINED")}>I cannot attend</button>
+            </div>
+          </article>
+        ))}
+        {invite.invitation_card_url ? <div aria-label="Invitation card" className="inviteCardPreview imagePreview contain" role="img" style={{ backgroundImage: `url(${invite.invitation_card_url})` }} /> : null}
+        <p role="status">{processing ? "Saving your response…" : notice}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="grid twoColumns">

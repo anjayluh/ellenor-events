@@ -17,6 +17,7 @@ const requiredRoutes = [
   'app/staff/page.tsx',
   'app/invite/[token]/page.tsx',
   'app/guests/page.tsx',
+  'app/functions/page.tsx',
   'app/guest-rsvp/[token]/page.tsx',
 ];
 
@@ -89,6 +90,10 @@ const guestPage = readFileSync(join(root, 'components/GuestInvitesClientPage.tsx
 assert.match(guestPage, /\/projects\/\$\{project\.id\}\/guests/, 'Guests page should use the project-scoped guests API');
 assert.match(guestPage, /guest_usage|invitation_email_usage/, 'Guests page should show package usage for guests and invitation emails');
 assert.match(guestPage, /Send invitation|Resend invitation/, 'Guests page should expose invitation sending actions');
+
+const functionsPage = readFileSync(join(root, 'components/EventFunctionsPage.tsx'), 'utf8');
+assert.match(functionsPage, /functions\/guest-counts/, 'Functions should use server-side guest counts');
+assert.match(functionsPage, /function_ids: \[item.id\]/, 'Function invitations should send only the selected function');
 
 const protectedPages = readFileSync(join(root, 'components/ProtectedPages.tsx'), 'utf8');
 assert.match(protectedPages, /InvitesClientPage/, 'Authenticated users should have an invite management screen');

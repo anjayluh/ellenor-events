@@ -1,5 +1,25 @@
 # Ellenor Events System Redesign Progress
 
+## Current execution checkpoint
+
+| Workflow | Status | Evidence and remaining work |
+| --- | --- | --- |
+| Navigation, marketplace and Early Access navigation | Implemented | Fixed event context switching and duplicate tabs, distinguished catalogue failure from an empty catalogue, and hid package links until billing is confirmed enabled. Full marketplace/provider browser journey still pending. |
+| Event functions and shared guests | Browser verified locally | Created an event, added two functions, edited a venue, added three guests, and assigned guests to either function or both. Reload confirmed three unique guests and two assignments per function. The workspace fit at 1440, 768 and 390 px; the mobile drawer opened and closed. |
+| Function emails, RSVPs and attendance | Browser verified locally | One mock send consumed one unit of a disposable QA allowance. Signed out, opened a two-function invitation, accepted one and declined the other, then reloaded and verified both saved. Signed back in, checked updated counts and recorded an absence without changing the RSVP. API tests cover wrong-function, wrong-project and anonymous workspace access. No external email or payment was sent. |
+| Next function and shared guest status | Implemented | The event overview surfaces the next dated function. The shared list shows separate invitation, RSVP and attendance states with links to the corresponding function. Event-wide legacy RSVP totals remain separate. Full visual regression pending. |
+| Function-specific planning modules | Not started | Next: link programme entries, tasks and budget items to functions using same-event database constraints, while retaining event-level records. Supplier follow-up and quote-to-booking-to-budget integration remain incomplete. |
+| Meetings, documents, reports, activity and remaining role journeys | Not verified in this pass | Existing modules remain in place. Complete the connected planning work and verify full browser journeys, including provider, committee and staff roles. |
+| Function migration and production release | Blocked | The linked Supabase ledger lists both `202612210001` and `202612230001` as pending. Prior deployment notes report the catalogue was applied directly. Verify its live schema before repairing that ledger entry, confirm a dry run lists only the function migration, then apply it before pushing schema-dependent application code. No production migration was run. |
+
+### Database and compatibility
+
+- `202612230001_project_functions.sql` adds `project_functions` and `project_function_guests`, project-scoped RLS, and foreign keys tying assignments and invitation links to the same project and guest.
+- Existing events receive a default function preserving their title, type and date. Legacy guest and RSVP rows and links remain valid; their function memberships are not guessed. Intentional resends replace the guest link for the selected functions, not for unrelated functions.
+- The migration ran in an isolated PostgreSQL instance with existing example events. Both dates were preserved, a family viewer saw only their own event's function and could not create one, and anonymous queries returned no rows. This was not a live Supabase check.
+- Local browser testing used real FastAPI writes in an isolated Postgres database, development authentication and mock email, not production Supabase Auth or real SMTP. Invitation usage no longer counts Early Access event usage as email usage; an actual invitation allowance is still required.
+- Validation: 237 backend tests passed; frontend lint, typecheck, smoke and production build passed. No production browser verification was performed for this checkpoint.
+
 ## Scope
 
 Transform the platform into a coherent Ugandan event-planning workspace and provider marketplace while preserving existing accounts, events, billing, permissions, RLS and customer data.

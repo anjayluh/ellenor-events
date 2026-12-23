@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import type { Project } from "../lib/types";
@@ -25,6 +27,7 @@ type ProjectGuest = {
   rsvp_attendee_count: number;
   rsvp_note?: string | null;
   created_at: string;
+  functions?: { id: string; name: string; invitation_status: string; rsvp_status: string; attendance_status: string }[];
 };
 
 type Usage = { key: string; label: string; used: number; limit?: number | null; remaining?: number | null };
@@ -247,6 +250,11 @@ export function GuestInvitesClientPage() {
   return (
     <>
       <EventScopedHeader projects={projects} project={project} onSelect={selectProject} />
+      {project && canManage(project) ? <section className="panel">
+        <h2>Inviting guests to different functions?</h2>
+        <p>Assign guests to the right celebrations and see each function&apos;s responses and attendance.</p>
+        <Link className="secondaryButton" href={`/functions?project=${project.id}`}>Manage Function Guests</Link>
+      </section> : null}
       <section className="grid fourColumns">
         <article className="metric"><span>Total guests</span><strong>{summary?.total ?? 0}</strong><p>{usageText(summary?.guest_usage)} guests</p></article>
         <article className="metric"><span>Invitations sent</span><strong>{summary?.invitation_sent ?? 0}</strong><p>{summary?.invitations_opened ?? summary?.opened ?? 0} opened · {usageText(summary?.invitation_email_usage)} emails</p></article>
@@ -256,6 +264,7 @@ export function GuestInvitesClientPage() {
 
       <section className="panel resourceCard">
         <div className="cardTitleRow"><div><p className="eyebrow">Guest insights</p><h2>Invitation and RSVP progress</h2></div><span className="badge softBadge">Live event data</span></div>
+        <p className="helperText">RSVP totals here are for event-wide invitations. See Functions for responses to individual celebrations.</p>
         <div className="grid twoColumns compactGrid">
           <div>
             <p className="helperText">Invitations sent</p>
@@ -345,8 +354,14 @@ export function GuestInvitesClientPage() {
               </div>
             ) : (
               <>
-                <div className="cardTitleRow"><div><p className="eyebrow">Invitation: {statusLabel(guest.invitation_status)} · RSVP: {statusLabel(guest.rsvp_status)}</p><h2>{guest.display_name}</h2></div><span className="badge softBadge">{guest.category || "Guest"}</span></div>
-                <div className="planningAreaList"><span className="badge softBadge">Invitation {statusLabel(guest.invitation_status)}</span><span className={guest.rsvp_status === "ATTENDING" ? "badge successBadge" : "badge softBadge"}>RSVP {statusLabel(guest.rsvp_status)}</span></div>
+                <div className="cardTitleRow"><div><p className="eyebrow">{guest.functions?.length ? "Function invitations" : `Invitation: ${statusLabel(guest.invitation_status)} · RSVP: ${statusLabel(guest.rsvp_status)}`}</p><h2>{guest.display_name}</h2></div><span className="badge softBadge">{guest.category || "Guest"}</span></div>
+                {guest.functions?.length ? <ul className="stack">
+                  {guest.functions.map((item) => <li key={item.id}>
+                    <Link href={`/functions?project=${guest.project_id}&function=${item.id}`}>{item.name}</Link>
+                    {" · "}{statusLabel(item.invitation_status)}{" · RSVP: "}{statusLabel(item.rsvp_status)}
+                    {item.attendance_status === "NOT_RECORDED" ? "" : ` · Attendance: ${statusLabel(item.attendance_status)}`}
+                  </li>)}
+                </ul> : <div className="planningAreaList"><span className="badge softBadge">Invitation {statusLabel(guest.invitation_status)}</span><span className={guest.rsvp_status === "ATTENDING" ? "badge successBadge" : "badge softBadge"}>RSVP {statusLabel(guest.rsvp_status)}</span></div>}
                 <p>{guest.email ?? "No email"}{guest.phone ? ` · ${guest.phone}` : ""}</p>
                 <p>{guest.group_name ? `Group: ${guest.group_name}` : "No group assigned yet."}{guest.rsvp_status !== "PENDING" ? ` · ${guest.rsvp_attendee_count} attending` : ""}</p>
                 {guest.rsvp_note ? <p className="helperText">RSVP note: {guest.rsvp_note}</p> : null}
@@ -357,11 +372,11 @@ export function GuestInvitesClientPage() {
                   {!guest.email ? <span className="helperText">Add an email to send an invitation.</span> : null}
                   <button className="ghostButton" data-icon="✎" disabled={Boolean(processing)} type="button" onClick={() => startEdit(guest)}>Edit</button>
                   <button className="ghostButton danger" data-icon="−" disabled={Boolean(processing)} type="button" onClick={() => void deleteGuest(guest.id)}>{processing === `delete-${guest.id}` ? "Removing..." : "Delete"}</button>
-                  <select aria-label="RSVP status" disabled={Boolean(processing)} value={guest.rsvp_status} onChange={(event) => void updateRsvp(guest.id, event.target.value as ProjectGuest["rsvp_status"])}>
+                  {!guest.functions?.length ? <select aria-label="RSVP status" disabled={Boolean(processing)} value={guest.rsvp_status} onChange={(event) => void updateRsvp(guest.id, event.target.value as ProjectGuest["rsvp_status"])}>
                     <option value="PENDING">Pending</option>
                     <option value="ATTENDING">Attending</option>
                     <option value="NOT_ATTENDING">Not attending</option>
-                  </select>
+                  </select> : null}
                 </div>
               </>
             )}
