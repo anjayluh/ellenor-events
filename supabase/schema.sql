@@ -1708,3 +1708,21 @@ create policy functions_write_managers on public.project_functions for all to au
 create policy function_guests_manage on public.project_function_guests for all to authenticated
   using (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR']) or public.has_project_permission(project_id, 'guest_invites.manage'))
   with check (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR']) or public.has_project_permission(project_id, 'guest_invites.manage'));
+
+alter table public.tasks
+  add column function_id uuid,
+  add constraint fk_tasks_project_function foreign key (project_id, function_id)
+    references public.project_functions(project_id, id) deferrable initially deferred;
+create index idx_tasks_project_function on public.tasks(project_id, function_id) where function_id is not null;
+
+alter table public.project_timeline_items
+  add column function_id uuid,
+  add constraint fk_timeline_project_function foreign key (project_id, function_id)
+    references public.project_functions(project_id, id) deferrable initially deferred;
+create index idx_timeline_project_function on public.project_timeline_items(project_id, function_id) where function_id is not null;
+
+alter table public.project_budget_items
+  add column function_id uuid,
+  add constraint fk_budget_items_project_function foreign key (project_id, function_id)
+    references public.project_functions(project_id, id) deferrable initially deferred;
+create index idx_budget_items_project_function on public.project_budget_items(project_id, function_id) where function_id is not null;
