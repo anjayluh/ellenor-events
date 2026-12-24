@@ -1,5 +1,7 @@
 "use client";
 
+import { ProviderQuotes } from "./VendorQuotes";
+
 import { getSessionUser } from "../lib/session";
 import { FormEvent, useEffect, useState } from "react";
 import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from "../lib/api";
@@ -204,6 +206,7 @@ export function VendorPortalPage() {
   return (
     <section className="stack">
       <article className="hero compact"><p className="eyebrow">Vendor Portal</p><h1>Manage your service profile</h1><p>Vendors can add contacts, showcase photos, view booked events, and record payments received.</p></article>
+      {profile ? <ProviderQuotes /> : null}
       <section className="grid twoColumns">
         <article className="panel actionPanel">
           <p className="eyebrow">Profile</p><h2>{profile ? "Update vendor profile" : "Create vendor profile"}</h2>

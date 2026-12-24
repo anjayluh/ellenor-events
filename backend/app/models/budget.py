@@ -53,11 +53,13 @@ class ProjectBudgetItem(Base):
     __tablename__ = "project_budget_items"
     __table_args__ = (
         ForeignKeyConstraint(["project_id", "function_id"], ["project_functions.project_id", "project_functions.id"], name="fk_budget_items_project_function", deferrable=True, initially="DEFERRED"),
+        ForeignKeyConstraint(["project_id", "booking_id"], ["vendor_bookings.project_id", "vendor_bookings.id"], deferrable=True, initially="DEFERRED"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     project_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     function_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    booking_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), unique=True)
     name: Mapped[str] = mapped_column(String)
     category_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("project_budget_categories.id", ondelete="SET NULL"), nullable=True, index=True)
     category: Mapped[str] = mapped_column(String)

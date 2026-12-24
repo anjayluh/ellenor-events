@@ -3,15 +3,20 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentUser, get_current_user, get_project_membership, membership_role
-from app.core.permissions import VENDORS_MANAGE_PERMISSION, PROJECT_ADMIN_ROLES, require_permission
+from app.core.config import settings
+from app.core.permissions import VENDORS_MANAGE_PERMISSION, PROJECT_ADMIN_ROLES, require_permission, require_role
 from app.db.session import get_db
 from app.models.vendor_catalog import VendorEnquiry, VendorMedia, VendorPackage, VendorPackageService, VendorService
 from app.models.vendor_portal import VendorBooking, VendorPayment, VendorPortfolioItem, VendorProfile
 from app.models.project import Project
+from app.models.budget import ProjectBudgetItem
 from app.models.user import User
+from app.models.vendor import Vendor
+from app.schemas.budget import ProjectBudgetItemCreate
 from app.schemas.vendor_portal import (
     VendorBookingCreate,
     VendorBookingRead,
@@ -33,11 +38,14 @@ from app.schemas.vendor_catalog import (
     VendorPackageCreate,
     VendorPackageRead,
     VendorPackageUpdate,
+    VendorQuoteApproval,
+    VendorQuoteConfirmation,
     VendorServiceCreate,
     VendorServiceRead,
     VendorServiceUpdate,
 )
 from app.services.audit_service import write_audit_log
+from app.services.project_budget_service import create_budget_item, require_budget_manager
 
 router = APIRouter()
 
@@ -121,13 +129,6 @@ def serialize_marketplace_detail(db: Session, profile: VendorProfile) -> VendorM
     })
 
 
-def get_enquiry_or_404(db: Session, enquiry_id: UUID) -> VendorEnquiry:
-    enquiry = db.query(VendorEnquiry).filter(VendorEnquiry.id == enquiry_id).first()
-    if not enquiry:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor enquiry not found")
-    return enquiry
-
-
 def get_booking_or_404(db: Session, booking_id: UUID) -> VendorBooking:
     booking = db.query(VendorBooking).filter(VendorBooking.id == booking_id).first()
     if not booking:
@@ -142,6 +143,7 @@ def serialize_vendor_booking(db: Session, booking: VendorBooking) -> VendorBooki
         project_id=booking.project_id,
         vendor_user_id=booking.vendor_user_id,
         requested_by=booking.requested_by,
+        enquiry_id=booking.enquiry_id,
         status=booking.status,
         meeting_requested_at=booking.meeting_requested_at,
         meeting_notes=booking.meeting_notes,
@@ -334,9 +336,11 @@ def list_my_enquiries(current_user: CurrentUser = Depends(require_service_provid
 
 @router.patch("/portal/enquiries/{enquiry_id}", response_model=VendorEnquiryRead)
 def respond_to_enquiry(enquiry_id: UUID, payload: VendorEnquiryResponse, current_user: CurrentUser = Depends(require_service_provider), db: Session = Depends(get_db)):
-    enquiry = get_enquiry_or_404(db, enquiry_id)
-    if enquiry.vendor_user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Vendor enquiry access required")
+    enquiry = db.query(VendorEnquiry).filter_by(id=enquiry_id, vendor_user_id=current_user.id).with_for_update().first()
+    if not enquiry:
+        raise HTTPException(404, "Vendor enquiry not found")
+    if enquiry.status not in {"PENDING", "QUOTED"}:
+        raise HTTPException(409, "This enquiry is closed to provider changes")
     enquiry.status = payload.status
     enquiry.quote_amount = payload.quote_amount
     enquiry.quote_notes = payload.quote_notes.strip() if payload.quote_notes else None
@@ -349,7 +353,12 @@ def respond_to_enquiry(enquiry_id: UUID, payload: VendorEnquiryResponse, current
 
 
 def validate_enquiry_catalogue_selection(db: Session, payload: VendorEnquiryCreate) -> None:
-    get_active_provider_profile_or_404(db, payload.vendor_user_id)
+    if settings.uses_remote_supabase_auth and db.get_bind().dialect.name == "postgresql":
+        published = db.execute(text("select 1 from public.vendor_profiles_public where user_id = :provider_id"), {"provider_id": payload.vendor_user_id}).scalar()
+        if not published:
+            raise HTTPException(404, "Vendor profile not found")
+    else:
+        get_active_provider_profile_or_404(db, payload.vendor_user_id)
     if payload.service_id is not None:
         service = db.query(VendorService).filter(VendorService.id == payload.service_id, VendorService.vendor_user_id == payload.vendor_user_id, VendorService.is_active.is_(True)).first()
         if not service:
@@ -363,7 +372,65 @@ def validate_enquiry_catalogue_selection(db: Session, payload: VendorEnquiryCrea
 @router.get("/projects/{project_id}/enquiries", response_model=list[VendorEnquiryRead])
 def list_project_enquiries(project_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
     require_permission(membership_role(membership), getattr(membership, "permissions_json", None), PROJECT_ADMIN_ROLES, VENDORS_MANAGE_PERMISSION)
-    return db.query(VendorEnquiry).filter(VendorEnquiry.project_id == project_id).order_by(VendorEnquiry.created_at.desc()).all()
+    enquiries = db.query(VendorEnquiry).filter(VendorEnquiry.project_id == project_id).order_by(VendorEnquiry.created_at.desc()).all()
+    bookings = dict(db.query(VendorBooking.enquiry_id, VendorBooking.id).filter(VendorBooking.project_id == project_id, VendorBooking.enquiry_id.isnot(None)).all())
+    return [VendorEnquiryRead.model_validate(item).model_copy(update={"booking_id": bookings.get(item.id)}) for item in enquiries]
+
+
+def lock_project_quote(db: Session, project_id: UUID, enquiry_id: UUID) -> VendorEnquiry:
+    enquiry = db.query(VendorEnquiry).filter_by(project_id=project_id, id=enquiry_id).with_for_update().first()
+    if not enquiry:
+        raise HTTPException(404, "Quotation not found in this event")
+    return enquiry
+
+
+@router.post("/projects/{project_id}/enquiries/{enquiry_id}/approve", response_model=VendorEnquiryRead)
+def approve_project_quote(project_id: UUID, enquiry_id: UUID, payload: VendorQuoteApproval, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+    require_role(membership_role(membership), PROJECT_ADMIN_ROLES)
+    enquiry = lock_project_quote(db, project_id, enquiry_id)
+    if (enquiry.quote_amount, enquiry.quote_currency, enquiry.quote_notes) != (payload.quote_amount, payload.quote_currency, payload.quote_notes):
+        raise HTTPException(409, "The quotation changed. Reload and review the current terms before approving.")
+    if enquiry.approved_at is not None:
+        return enquiry
+    if enquiry.status != "QUOTED":
+        raise HTTPException(409, "Only a submitted quotation can be approved")
+    enquiry.status = "ACCEPTED"
+    enquiry.approved_at = enquiry.updated_at = datetime.now(timezone.utc)
+    enquiry.approved_by = membership.user_id
+    write_audit_log(db, "vendor.quote_approved", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id)})
+    db.commit()
+    db.refresh(enquiry)
+    return enquiry
+
+
+@router.post("/projects/{project_id}/enquiries/{enquiry_id}/confirm", response_model=VendorQuoteConfirmation)
+def confirm_project_quote(project_id: UUID, enquiry_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+    require_role(membership_role(membership), PROJECT_ADMIN_ROLES)
+    require_budget_manager(membership)
+    enquiry = lock_project_quote(db, project_id, enquiry_id)
+    if enquiry.approved_at is None or enquiry.status != "ACCEPTED" or enquiry.quote_amount is None:
+        raise HTTPException(409, "Approve the quotation before confirming the booking")
+    booking = db.query(VendorBooking).filter_by(project_id=project_id, enquiry_id=enquiry_id).first()
+    if booking:
+        item = db.query(ProjectBudgetItem).filter_by(project_id=project_id, booking_id=booking.id).first()
+        if not item:
+            raise HTTPException(409, "This booking is missing its budget commitment. Contact the event owner.")
+        return VendorQuoteConfirmation(booking_id=booking.id, budget_item_id=item.id)
+    supplier = db.query(Vendor).filter_by(project_id=project_id, provider_user_id=enquiry.vendor_user_id).with_for_update().first()
+    if not supplier:
+        raise HTTPException(409, "Save this provider to the event shortlist before confirming their booking")
+    booking = VendorBooking(project_id=project_id, vendor_user_id=enquiry.vendor_user_id, enquiry_id=enquiry.id, requested_by=membership.user_id, status="booked")
+    db.add(booking)
+    db.flush()
+    item = create_budget_item(db, project_id, ProjectBudgetItemCreate(
+        name=enquiry.subject, category=supplier.category, vendor_id=supplier.id, currency=enquiry.quote_currency,
+        planned_amount=enquiry.quote_amount, committed_amount=enquiry.quote_amount, status="COMMITTED",
+    ), created_by_user_id=membership.user_id)
+    item.booking_id = booking.id
+    result = VendorQuoteConfirmation(booking_id=booking.id, budget_item_id=item.id)
+    write_audit_log(db, "vendor.quote_booking_confirmed", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id), "booking_id": str(booking.id), "budget_item_id": str(item.id)})
+    db.commit()
+    return result
 
 
 @router.post("/projects/{project_id}/enquiries", response_model=VendorEnquiryRead)

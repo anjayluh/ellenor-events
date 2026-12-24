@@ -8,6 +8,7 @@ import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
 import { SupplierFunctions } from "./SupplierFunctions";
+import { EventVendorQuotes } from "./VendorQuotes";
 
 type Usage = { key: string; label: string; used: number; limit?: number | null; remaining?: number | null };
 type VendorStatus = "PROSPECT" | "SHORTLISTED" | "CONTACTED" | "QUOTED" | "BOOKED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
@@ -431,6 +432,7 @@ export function VendorsClientPage() {
           </div>
         ) : <StateBlock title="No vendors added yet" message={canManage ? "Add venues, decorators, caterers, photographers, and other providers as decisions take shape." : "Vendor records will appear here once the event team adds them."} />}
       </section>
+      {project && canManage ? <EventVendorQuotes key={project.id} project={project} /> : null}
     </>
   );
 }

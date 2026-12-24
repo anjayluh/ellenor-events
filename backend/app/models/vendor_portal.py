@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text, func
+from sqlalchemy import Date, DateTime, ForeignKey, ForeignKeyConstraint, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,11 +37,16 @@ class VendorPortfolioItem(Base):
 
 class VendorBooking(Base):
     __tablename__ = "vendor_bookings"
+    __table_args__ = (
+        UniqueConstraint("project_id", "id"),
+        ForeignKeyConstraint(["project_id", "vendor_user_id", "enquiry_id"], ["vendor_enquiries.project_id", "vendor_enquiries.vendor_user_id", "vendor_enquiries.id"], deferrable=True, initially="DEFERRED"),
+    )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     project_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("projects.id"), index=True)
     vendor_user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("vendor_profiles.user_id"), index=True)
     requested_by: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id"), index=True)
+    enquiry_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), unique=True)
     status: Mapped[str] = mapped_column(String, default="requested", index=True)
     meeting_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     meeting_notes: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -156,6 +156,7 @@ export type BudgetLineItem = {
 
 export type ProjectBudgetItem = {
   function_id?: string | null;
+  booking_id?: string | null;
   id: string;
   project_id: string;
   name: string;

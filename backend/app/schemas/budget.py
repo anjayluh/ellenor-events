@@ -159,6 +159,7 @@ class ProjectBudgetItemUpdate(BaseModel):
 
 class ProjectBudgetItemRead(BaseModel):
     function_id: UUID | None = None
+    booking_id: UUID | None = None
     id: UUID
     project_id: UUID
     name: str

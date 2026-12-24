@@ -337,6 +337,8 @@ def update_project_budget_item(project_id: UUID, budget_item_id: UUID, payload: 
 def delete_project_budget_item(project_id: UUID, budget_item_id: UUID, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
     require_budget_manager(membership)
     item = get_budget_item_or_404(db, project_id, budget_item_id)
+    if item.booking_id is not None:
+        raise HTTPException(409, "Cancel the budget commitment instead of deleting the booking link")
     db.delete(item)
     write_audit_log(db, "budget.item_deleted", actor_user_id=membership.user_id, project_id=project_id, metadata={"item_id": str(budget_item_id)})
     db.commit()

@@ -141,6 +141,8 @@ class VendorEnquiryRead(BaseModel):
     quote_currency: str
     quote_notes: str | None = None
     responded_at: datetime | None = None
+    approved_at: datetime | None = None
+    booking_id: UUID | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -148,6 +150,25 @@ class VendorEnquiryRead(BaseModel):
 
 
 class VendorEnquiryResponse(BaseModel):
-    status: str = Field(pattern="^(QUOTED|ACCEPTED|DECLINED|CLOSED)$")
-    quote_amount: Decimal | None = Field(default=None, ge=0)
+    status: str = Field(pattern="^(QUOTED|DECLINED|CLOSED)$")
+    quote_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     quote_notes: str | None = Field(default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def require_quote_amount(self):
+        if self.status == "QUOTED" and self.quote_amount is None:
+            raise ValueError("Enter the quoted amount")
+        return self
+
+
+class VendorQuoteApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quote_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    quote_currency: str = Field(pattern=r"^[A-Z]{3}$")
+    quote_notes: str | None = Field(default=None, max_length=4000)
+
+
+class VendorQuoteConfirmation(BaseModel):
+    booking_id: UUID
+    budget_item_id: UUID

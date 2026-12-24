@@ -447,7 +447,7 @@ export function BudgetTableClientPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td><strong>{item.name}</strong><small>{functionOptions.find((option) => option.id === item.function_id)?.name ?? "Event-wide"} · {item.category}{item.description ? ` · ${item.description}` : ""}</small></td>
+                  <td><strong>{item.name}</strong><small>{functionOptions.find((option) => option.id === item.function_id)?.name ?? "Event-wide"} · {item.category}{item.description ? ` · ${item.description}` : ""}</small>{item.booking_id ? <small>From an approved quotation</small> : null}</td>
                   <td>{item.vendor_id && item.vendor_name ? <Link href={`/vendors?project=${project.id}`}>{item.vendor_name}</Link> : "Not linked"}</td>
                   <td><span className={item.status === "PAID" ? "badge successBadge" : item.is_overdue ? "badge warningBadge" : "badge softBadge"}>{statusLabel(item.status)}</span></td>
                   <td>{formatMoney(item.planned_amount, item.currency)}</td>
@@ -456,7 +456,7 @@ export function BudgetTableClientPage() {
                   <td>{formatMoney(item.paid_amount, item.currency)}</td>
                   <td>{formatMoney(item.outstanding_amount, item.currency)}</td>
                   <td>{item.due_date ?? "Not set"}</td>
-                  <td><div className="buttonRow tableActions"><button className="ghostButton" data-icon="✎" disabled={!canManage || Boolean(processing)} type="button" onClick={() => startEdit(item)}>Edit</button><button className="ghostButton danger" data-icon="−" disabled={!canManage || Boolean(processing)} type="button" onClick={() => void deleteItem(item.id)}>{processing === `delete-${item.id}` ? "Deleting..." : "Delete"}</button></div></td>
+                  <td><div className="buttonRow tableActions"><button className="ghostButton" data-icon="✎" disabled={!canManage || Boolean(processing)} type="button" onClick={() => startEdit(item)}>Edit</button>{!item.booking_id ? <button className="ghostButton danger" data-icon="−" disabled={!canManage || Boolean(processing)} type="button" onClick={() => void deleteItem(item.id)}>{processing === `delete-${item.id}` ? "Deleting..." : "Delete"}</button> : null}</div></td>
                 </tr>
               ))}
               {!items.length ? <tr><td colSpan={10}>No budget items yet. Add venue, catering, decor, attire, transport, and other event costs to begin tracking payment readiness.</td></tr> : null}

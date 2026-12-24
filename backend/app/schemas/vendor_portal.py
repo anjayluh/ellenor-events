@@ -65,6 +65,7 @@ class VendorBookingRead(BaseModel):
     project_id: UUID
     vendor_user_id: UUID
     requested_by: UUID
+    enquiry_id: UUID | None = None
     status: str
     meeting_requested_at: datetime | None = None
     meeting_notes: str | None = None

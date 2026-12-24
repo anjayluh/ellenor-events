@@ -168,6 +168,7 @@ def serialize_budget_item(item: ProjectBudgetItem, vendors: dict[UUID, Vendor] |
         id=item.id,
         project_id=item.project_id,
         function_id=item.function_id,
+        booking_id=item.booking_id,
         name=item.name,
         category_id=getattr(item, "category_id", None),
         category=item.category,
