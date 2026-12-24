@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.models.budget import ProjectBudgetItem
 from app.models.project_member import ProjectMember
 from app.models.vendor import Vendor
+from app.models.vendor_portal import VendorProfile
 from app.services.entitlement_service import create_entitlement, ensure_early_access_entitlement
 
 from conftest import auth_headers, create_project_with_member, create_user
@@ -217,3 +218,59 @@ def test_committee_member_needs_vendor_permission_for_mutation(client, db_sessio
 
     assert response.status_code == 200
     assert response.json()["name"] == "Hair Studio"
+
+
+def test_marketplace_shortlist_is_private_idempotent_and_preserves_snapshot(client, db_session):
+    owner = create_user(db_session)
+    outsider = create_user(db_session)
+    provider = create_user(db_session)
+    provider.account_type = "SERVICE_PROVIDER"
+    event = create_project_with_member(db_session, owner)
+    add_vendor_entitlement(db_session, event, quantity=2)
+    profile = VendorProfile(user_id=provider.id, business_name="Pearl Studio", category="Photography", status="active")
+    db_session.add(profile)
+    db_session.commit()
+    root = f"/projects/{event.id}/vendors"
+    owner_headers = auth_headers(owner)
+    manual = client.post(root, headers=owner_headers, json={"name": "Pearl Studio", "category": "PHOTOGRAPHY"})
+    assert manual.status_code == 200, manual.text
+    assert manual.json()["provider_user_id"] is None
+    path = f"{root}/marketplace/{provider.id}"
+    assert client.put(path, headers=auth_headers(outsider), json={}).status_code == 403
+    linked = client.put(path, headers=owner_headers, json={})
+    assert linked.status_code == 200, linked.text
+    assert linked.json()["id"] != manual.json()["id"]
+    assert linked.json()["provider_user_id"] == str(provider.id)
+    profile.business_name = "New Studio Name"
+    db_session.commit()
+    repeated = client.put(path, headers=owner_headers, json={})
+    assert (repeated.json()["id"], repeated.json()["name"]) == (linked.json()["id"], "Pearl Studio")
+    assert len(client.get(root, headers=owner_headers).json()) == 2
+
+
+def test_one_supplier_can_serve_several_functions_without_cross_event_links(client, db_session):
+    owner = create_user(db_session)
+    viewer = create_user(db_session)
+    event = create_project_with_member(db_session, owner)
+    other_event = create_project_with_member(db_session, owner)
+    add_vendor_entitlement(db_session, event)
+    db_session.add(ProjectMember(project_id=event.id, user_id=viewer.id, role="FAMILY_VIEWER", budget_visibility_mode="NO_ACCESS"))
+    db_session.commit()
+    headers = auth_headers(owner)
+
+    def add_function(project_id, name):
+        result = client.post(f"/projects/{project_id}/functions", headers=headers, json={"name": name, "function_type": "Ceremony"})
+        assert result.status_code == 201, result.text
+        return result.json()["id"]
+
+    first, second, unrelated = add_function(event.id, "Introduction"), add_function(event.id, "Reception"), add_function(other_event.id, "Other")
+    supplier = client.post(f"/projects/{event.id}/vendors", headers=headers, json={"name": "Pearl Decor", "category": "DECOR"})
+    path = f"/projects/{event.id}/vendors/{supplier.json()['id']}/functions"
+    assert client.put(path, headers=auth_headers(viewer), json={"function_ids": [first]}).status_code == 403
+    assert client.put(path, headers=headers, json={"function_ids": [first, unrelated]}).status_code == 404
+    assert client.get(path, headers=headers).json() == {"function_ids": []}
+    selection = client.put(path, headers=headers, json={"function_ids": [first, second, first]})
+    assert selection.status_code == 200, selection.text
+    assert set(selection.json()["function_ids"]) == {first, second}
+    assert set(client.get(path, headers=auth_headers(viewer)).json()["function_ids"]) == {first, second}
+    assert client.put(path, headers=headers, json={"function_ids": []}).json() == {"function_ids": []}

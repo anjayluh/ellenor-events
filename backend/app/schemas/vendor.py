@@ -124,6 +124,7 @@ class VendorFinancialSummary(BaseModel):
 class VendorRead(BaseModel):
     id: UUID
     project_id: UUID
+    provider_user_id: UUID | None = None
     name: str
     category: str
     contact_person: str | None = None
@@ -150,6 +151,10 @@ class VendorUsageRead(BaseModel):
     limit: int | None = None
     remaining: int | None = None
     label: str
+
+
+class VendorFunctionSelection(BaseModel):
+    function_ids: list[UUID] = Field(max_length=100)
 
 
 class VendorSummary(BaseModel):

@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { apiGet, apiPost } from "../lib/api";
+import { apiGet, apiPost, apiPut } from "../lib/api";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
@@ -26,6 +26,8 @@ export function VendorProfilePage() {
   const [serviceId, setServiceId] = useState("");
   const [packageId, setPackageId] = useState("");
   const [processing, setProcessing] = useState(false);
+  const [shortlistedProject, setShortlistedProject] = useState<string | null>(null);
+  const canShortlist = Boolean(project && (["OWNER", "PARTNER", "COMMITTEE_CHAIR"].includes(project.role ?? "") || project.permissions?.includes("vendors.manage")));
 
   useEffect(() => {
     if (!params.vendorUserId) return;
@@ -67,6 +69,21 @@ export function VendorProfilePage() {
     }
   }
 
+  async function shortlist() {
+    if (!provider || !project || !canShortlist || processing) return;
+    setProcessing(true);
+    setNotice("");
+    try {
+      await apiPut(`/projects/${project.id}/vendors/marketplace/${provider.user_id}`, {});
+      setShortlistedProject(project.id);
+      setNotice(`Provider saved to ${project.title}. No invitation or booking was sent.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "We could not save this provider. Please try again.");
+    } finally {
+      setProcessing(false);
+    }
+  }
+
   if (!provider) {
     return <StateBlock title="Provider profile unavailable" message={notice || "We could not find this provider."} action={{ href: "/vendor-marketplace", label: "Back to marketplace" }} />;
   }
@@ -91,6 +108,7 @@ export function VendorProfilePage() {
           <h2>Services and packages</h2>
           <p>Review what this provider offers before starting a conversation.</p>
           <div className="buttonRow">
+            {canShortlist && project ? shortlistedProject === project.id ? <Link className="secondaryButton" href={`/vendors?project=${project.id}`}>Open event suppliers</Link> : <button type="button" className="secondaryButton" disabled={processing} onClick={() => void shortlist()}>Save to event shortlist</button> : null}
             <button className="primaryButton" type="button" disabled={!project || processing} onClick={() => void requestMeeting()}>Request a meeting</button>
           </div>
           {!project ? <p className="helperText">Select an event from the marketplace to contact this provider.</p> : null}
@@ -105,7 +123,7 @@ export function VendorProfilePage() {
             <label className="formField">Message<textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={4} required /></label>
             <button className="primaryButton" type="submit" disabled={!project || processing}>{processing ? "Sending..." : "Send enquiry"}</button>
           </form>
-          {notice ? <p>{notice}</p> : null}
+          {notice ? <p role="status">{notice}</p> : null}
         </article>
       </section>
 

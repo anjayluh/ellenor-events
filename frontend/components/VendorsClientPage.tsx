@@ -7,6 +7,7 @@ import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
+import { SupplierFunctions } from "./SupplierFunctions";
 
 type Usage = { key: string; label: string; used: number; limit?: number | null; remaining?: number | null };
 type VendorStatus = "PROSPECT" | "SHORTLISTED" | "CONTACTED" | "QUOTED" | "BOOKED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
@@ -36,6 +37,7 @@ type VendorBudgetItem = {
 type Vendor = {
   id: string;
   project_id: string;
+  provider_user_id?: string | null;
   name: string;
   category: string;
   contact_person?: string | null;
@@ -410,7 +412,9 @@ export function VendorsClientPage() {
               <article className="panel resourceCard inlineDisclosure">
                 <p className="eyebrow">Vendor detail</p>
                 <h2>{vendorDetails[expandedVendorId].name}</h2>
+                {vendorDetails[expandedVendorId].provider_user_id ? <Link href={`/vendor-marketplace/${vendorDetails[expandedVendorId].provider_user_id}`}>Open marketplace profile</Link> : <p className="helperText">Private supplier record · no marketplace account linked</p>}
                 <p>{vendorDetails[expandedVendorId].service_description ?? "Service description has not been added yet."}</p>
+                {project ? <SupplierFunctions key={expandedVendorId} projectId={project.id} vendorId={expandedVendorId} canEdit={canManage} /> : null}
                 <div className="grid fourColumns">
                   <span className="badge softBadge">Planned {formatMoney(vendorDetails[expandedVendorId].financial_summary.planned_total)}</span>
                   <span className="badge softBadge">Committed {formatMoney(vendorDetails[expandedVendorId].financial_summary.committed_total)}</span>

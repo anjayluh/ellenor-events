@@ -196,6 +196,7 @@ def serialize_vendor(db: Session, vendor: Vendor, *, include_budget_items: bool 
     return VendorRead(
         id=vendor.id,
         project_id=vendor.project_id,
+        provider_user_id=vendor.provider_user_id,
         name=vendor.name,
         category=vendor.category,
         contact_person=vendor.contact_person,
