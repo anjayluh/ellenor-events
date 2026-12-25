@@ -75,6 +75,7 @@ function userFacingMessage(status: number, detail: unknown): string {
 }
 
 function isPublicPath(path: string) {
+  if (/^\/vendors\/marketplace(?:\/[^/?]+(?:\/portfolio)?)?(?:\?.*)?$/.test(path)) return true;
   return path.startsWith("/auth/") || path.startsWith("/catalog/") || path === "/invites/accept" || /^\/invites\/[^/]+$/.test(path) || /^\/guest-invites\/[^/]+$/.test(path) || /^\/guest-invites\/[^/]+\/respond$/.test(path) || /^\/guest-rsvps\/[^/]+(?:\/(?:functions\/[^/]+\/)?respond)?$/.test(path);
 }
 

@@ -82,7 +82,9 @@ export function LoginForm({ initialMode }: { initialMode?: Mode }) {
       }
       saveSession(result);
       setMessage(`Signed in as ${result.user.name ?? result.user.email}. Taking you to your workspace...`);
-      router.replace(result.user.account_type === "SERVICE_PROVIDER" ? "/vendor-portal" : "/");
+      router.replace(result.user.account_type === "SERVICE_PROVIDER"
+        ? (sessionStorage.getItem("supplier-claim-token") ? "/supplier-claim" : "/vendor-portal")
+        : "/");
     } catch (error) {
       const errorMessage = mode === "login" && error instanceof ApiError && error.status === 0
         ? "We couldn’t reach the Ellenor Events sign-in service. Try again in a moment."

@@ -45,6 +45,7 @@ type GuestSummary = {
   invitation_email_usage: Usage;
 };
 type GuestForm = { first_name: string; last_name: string; email: string; phone: string; category: string; group_name: string; invitation_card_url: string; notes: string };
+type GuestMatch = { id: string; display_name: string; signals: string[] };
 type GuestFilters = { search: string; invitation_status: string; rsvp_status: string; category: string; group_name: string };
 type SendInviteResponse = { guest: ProjectGuest; already_sent: boolean; guest_usage: Usage; invitation_email_usage: Usage };
 
@@ -133,7 +134,7 @@ export function GuestInvitesClientPage() {
     setProcessing("create");
     setNotice("Adding guest...");
     try {
-      await apiPost<ProjectGuest, Record<string, string | null>>(`/projects/${project.id}/guests`, {
+      const payload = {
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim() || null,
         email: form.email.trim().toLowerCase() || null,
@@ -142,7 +143,13 @@ export function GuestInvitesClientPage() {
         group_name: form.group_name.trim() || null,
         invitation_card_url: form.invitation_card_url.trim() || null,
         notes: form.notes.trim() || null
-      });
+      };
+      const matches = await apiPost<GuestMatch[], typeof payload>(`/projects/${project.id}/guests/matches`, payload);
+      if (matches.length && !window.confirm(`Possible existing guests:\n${matches.map((match) => `${match.display_name} — ${match.signals.join(", ")}`).join("\n")}\n\nAdd a separate guest? Names and contact details can be shared.`)) {
+        setNotice("Guest not added. Review the existing guest or change the details.");
+        return;
+      }
+      await apiPost<ProjectGuest, typeof payload>(`/projects/${project.id}/guests`, payload);
       setForm(emptyForm);
       setNotice("Guest added. Send the invitation when the card and email are ready.");
       await loadGuests(project, filters);

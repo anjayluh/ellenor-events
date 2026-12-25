@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminSupplierReview } from "./AdminSupplierReview";
+
 import { FormEvent, useEffect, useState } from "react";
 import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import { getSessionUser } from "../lib/session";
@@ -152,6 +154,7 @@ export function AdminClientPage() {
         <h1>Platform operations</h1>
         <p>You are signed in as {me.email ?? me.user_id}. Role: {me.role.replaceAll("_", " ")}.</p>
       </article>
+      {me.permissions.includes("admin.vendors.view") ? <AdminSupplierReview canManage={me.permissions.includes("admin.vendors.manage")} /> : null}
       <section className="grid twoColumns">
         <article className="panel actionPanel">
           <p className="eyebrow">Permissions</p>

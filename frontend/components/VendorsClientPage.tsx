@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
 import { SupplierFunctions } from "./SupplierFunctions";
+import { SupplierDirectoryPicker } from "./SupplierDirectoryPicker";
+import { AccountSupplierDirectory } from "./AccountSupplierDirectory";
+import { SupplierClaimInvite } from "./SupplierClaimInvite";
 import { EventVendorQuotes } from "./VendorQuotes";
+import { VendorSpaces } from "./VendorSpaces";
+import { SupplierResources } from "./SupplierResources";
 
 type Usage = { key: string; label: string; used: number; limit?: number | null; remaining?: number | null };
+type SupplierMatch = { id: string; name: string; category: string; address: string | null; outcome: "EXACT" | "POSSIBLE"; signals: string[] };
 type VendorStatus = "PROSPECT" | "SHORTLISTED" | "CONTACTED" | "QUOTED" | "BOOKED" | "CONFIRMED" | "COMPLETED" | "CANCELLED";
 type VendorFinancialSummary = {
   planned_total: string | number;
@@ -38,6 +44,7 @@ type VendorBudgetItem = {
 type Vendor = {
   id: string;
   project_id: string;
+  supplier_identity_id?: string | null;
   provider_user_id?: string | null;
   name: string;
   category: string;
@@ -256,19 +263,35 @@ export function VendorsClientPage() {
   const emailError = form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) ? "Enter a valid email address." : "";
   const canSubmit = Boolean(project && canManageVendors(project) && form.name.trim().length >= 2 && !nameError && !emailError && !processing);
   const canManage = canManageVendors(project);
+  const [review, setReview] = useState<{ projectId: string; matches: SupplierMatch[] } | null>(null);
+  const [directoryConflict, setDirectoryConflict] = useState<string | null>(null);
+  const matches = review?.projectId === project?.id ? review?.matches ?? [] : [];
 
-  async function createVendor(event: FormEvent<HTMLFormElement>) {
+  async function createVendor(event: FormEvent<HTMLFormElement>, distinct = false) {
     event.preventDefault();
     if (!project || !canSubmit) return;
     setProcessing("create");
     setNotice("Adding vendor...");
     try {
-      await apiPost<Vendor, VendorPayload>(`/projects/${project.id}/vendors`, toPayload(form));
+      const path = `/projects/${project.id}/vendors`;
+      await apiPost(path, { ...toPayload(form), create_distinct_identity: distinct, reviewed_match_ids: distinct ? matches.map((match) => match.id) : [] });
       setForm(emptyForm);
+      setReview(null);
+      setDirectoryConflict(null);
+      setFilters(emptyFilters);
       setNotice("Vendor added. Link budget items to this vendor to track financial readiness.");
-      await loadVendors(project, filters);
+      await loadVendors(project, emptyFilters);
     } catch (error) {
-      setNotice(normalizeApiMessage(error));
+      if (error instanceof ApiError && error.status === 409) {
+        try {
+          const current = await apiPost<SupplierMatch[], VendorPayload>(`/projects/${project.id}/vendors/matches`, toPayload(form));
+          setReview({ projectId: project.id, matches: current });
+          setDirectoryConflict(current.length ? null : project.id);
+          setNotice(current.length ? "Review these matches before saving." : "Search your saved suppliers, or confirm this is a different business.");
+        } catch (lookupError) {
+          setNotice(normalizeApiMessage(lookupError));
+        }
+      } else setNotice(normalizeApiMessage(error));
     } finally {
       setProcessing(null);
     }
@@ -343,31 +366,55 @@ export function VendorsClientPage() {
       </section>
 
       <section className="grid twoColumns">
-        <article className="panel actionPanel">
-          <p className="eyebrow">Vendor directory</p>
-          <h2>Add vendor</h2>
+        <article className="panel actionPanel supplierEntry">
+          <h2>Add a supplier</h2>
           {canManage ? (
-            <form className="stack" onSubmit={createVendor}>
-              <label className="formField">Business or vendor name<input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Pearl Gardens Catering" aria-invalid={Boolean(nameError)} />{nameError ? <span className="errorText">{nameError}</span> : <span className="helperText">Use the name your family or committee will recognize.</span>}</label>
-              <div className="grid twoColumns compactGrid">
-                <label className="formField">Service category<select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}>{vendorCategories.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}</select></label>
-                <label className="formField">Engagement status<select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as VendorStatus }))}>{vendorStatuses.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}</select><span className="helperText">{statusDescription(form.status)}</span></label>
-              </div>
-              <div className="grid twoColumns compactGrid">
-                <label className="formField">Contact person<input value={form.contact_person} onChange={(event) => setForm((current) => ({ ...current, contact_person: event.target.value }))} placeholder="Amina" /></label>
-                <label className="formField">Phone<input value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} placeholder="+256..." /></label>
-              </div>
-              <label className="formField">Email<input value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} placeholder="vendor@example.com" aria-invalid={Boolean(emailError)} />{emailError ? <span className="errorText">{emailError}</span> : null}</label>
-              <div className="grid twoColumns compactGrid">
-                <label className="formField">Website<input value={form.website} onChange={(event) => setForm((current) => ({ ...current, website: event.target.value }))} placeholder="https://..." /></label>
-                <label className="formField">Booking date<input type="date" value={form.booking_date} onChange={(event) => setForm((current) => ({ ...current, booking_date: event.target.value }))} /></label>
-              </div>
-              <label className="formField">Address<input value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} placeholder="Office, shop, or meeting location" /></label>
-              <label className="formField">Service description<textarea value={form.service_description} onChange={(event) => setForm((current) => ({ ...current, service_description: event.target.value }))} placeholder="What this vendor is expected to provide" /></label>
-              <label className="formField">Event-day contact<input value={form.event_day_contact} onChange={(event) => setForm((current) => ({ ...current, event_day_contact: event.target.value }))} placeholder="Person to call during setup" /></label>
-              <label className="formField">Notes<textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Quote notes, follow-up reminders, family preferences..." /></label>
-              <button className="primaryButton" data-icon="+" disabled={!canSubmit} type="submit">{processing === "create" ? "Adding..." : "Add vendor"}</button>
-            </form>
+            <>
+              {project ? <SupplierDirectoryPicker key={project.id} projectId={project.id} onSaved={async () => { setFilters(emptyFilters); await loadVendors(project, emptyFilters); }} /> : null}
+              {project ? <AccountSupplierDirectory key={`account-${project.id}`} projectId={project.id} onSaved={async () => { setFilters(emptyFilters); await loadVendors(project, emptyFilters); }} /> : null}
+              <form className="stack" onChange={() => { setReview(null); setDirectoryConflict(null); }} onSubmit={(event) => void createVendor(event, (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "distinct")}>
+                <h3>Add a supplier not listed here</h3>
+                <p className="helperText">This supplier only needs a name and category. Their details stay with this event.</p>
+                <label className="formField">Business or vendor name<input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Pearl Gardens Catering" aria-invalid={Boolean(nameError)} />{nameError ? <span className="errorText">{nameError}</span> : <span className="helperText">Use the name your family or committee will recognize.</span>}</label>
+                <div className="grid twoColumns compactGrid">
+                  <label className="formField">Service category<select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))}>{vendorCategories.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}</select></label>
+                  <label className="formField">Engagement status<select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as VendorStatus }))}>{vendorStatuses.map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}</select><span className="helperText">{statusDescription(form.status)}</span></label>
+                </div>
+                <div className="grid twoColumns compactGrid">
+                  <label className="formField">Contact person<input value={form.contact_person} onChange={(event) => setForm((current) => ({ ...current, contact_person: event.target.value }))} placeholder="Amina" /></label>
+                  <label className="formField">Phone<input value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} placeholder="+256..." /></label>
+                </div>
+                <label className="formField">Email<input value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} placeholder="vendor@example.com" aria-invalid={Boolean(emailError)} />{emailError ? <span className="errorText">{emailError}</span> : null}</label>
+                <div className="grid twoColumns compactGrid">
+                  <label className="formField">Website<input value={form.website} onChange={(event) => setForm((current) => ({ ...current, website: event.target.value }))} placeholder="https://..." /></label>
+                  <label className="formField">Booking date<input type="date" value={form.booking_date} onChange={(event) => setForm((current) => ({ ...current, booking_date: event.target.value }))} /></label>
+                </div>
+                <label className="formField">Location or address<input value={form.address} onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))} placeholder="Office, shop, or meeting location" /></label>
+                <label className="formField">Service description<textarea value={form.service_description} onChange={(event) => setForm((current) => ({ ...current, service_description: event.target.value }))} placeholder="What this vendor is expected to provide" /></label>
+                <label className="formField">Event-day contact<input value={form.event_day_contact} onChange={(event) => setForm((current) => ({ ...current, event_day_contact: event.target.value }))} placeholder="Person to call during setup" /></label>
+                <label className="formField">Notes<textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Quote notes, follow-up reminders, family preferences..." /></label>
+                {matches.length ? <section className="stack" aria-label="Supplier matches">
+                  <h3>Is this the same supplier?</h3>
+                  <p>No records are merged automatically. Use the existing supplier or confirm they are distinct.</p>
+                  <ul className="stack supplierMatches">{matches.map((match) => <li key={match.id}>
+                    <div><strong>{match.name}</strong><p className="helperText">{categoryLabel(match.category)}{match.address ? ` · ${match.address}` : ""}</p><p>{match.outcome === "EXACT" ? "Exact name match" : "Possible match"} · {match.signals.join(", ")}</p></div>
+                    <button className="secondaryButton" type="button" onClick={async () => {
+                      if (!project) return;
+                      setReview(null);
+                      setForm(emptyForm);
+                      setFilters(emptyFilters);
+                      await loadVendors(project, emptyFilters);
+                      if (expandedVendorId !== match.id) await toggleDetails(match.id);
+                      setNotice("Using the existing supplier record.");
+                    }}>Use existing</button>
+                  </li>)}</ul>
+                  <button className="primaryButton" disabled={!canSubmit} type="submit" value="distinct">Add as a distinct supplier</button>
+                </section> : directoryConflict === project?.id ? <div className="stack">
+                  <p>A matching account supplier exists. Search the saved directory above to reuse it, or confirm this is a different business.</p>
+                  <button className="primaryButton" disabled={!canSubmit} type="submit" value="distinct">Add as a distinct business</button>
+                </div> : <button className="primaryButton" data-icon="+" disabled={!canSubmit} type="submit">{processing === "create" ? "Adding..." : "Add supplier"}</button>}
+              </form>
+            </>
           ) : <p>You can view vendors for this event, but vendor management is limited to event owners and authorized coordinators.</p>}
           <p>{notice}</p>
         </article>
@@ -414,8 +461,11 @@ export function VendorsClientPage() {
                 <p className="eyebrow">Vendor detail</p>
                 <h2>{vendorDetails[expandedVendorId].name}</h2>
                 {vendorDetails[expandedVendorId].provider_user_id ? <Link href={`/vendor-marketplace/${vendorDetails[expandedVendorId].provider_user_id}`}>Open marketplace profile</Link> : <p className="helperText">Private supplier record · no marketplace account linked</p>}
+                {canManage && project && !vendorDetails[expandedVendorId].provider_user_id ? <SupplierClaimInvite key={expandedVendorId} projectId={project.id} vendorId={expandedVendorId} defaultEmail={vendorDetails[expandedVendorId].email} /> : null}
                 <p>{vendorDetails[expandedVendorId].service_description ?? "Service description has not been added yet."}</p>
                 {project ? <SupplierFunctions key={expandedVendorId} projectId={project.id} vendorId={expandedVendorId} canEdit={canManage} /> : null}
+                {project && vendorDetails[expandedVendorId].category === "VENUE" ? <VendorSpaces key={expandedVendorId} projectId={project.id} vendorId={expandedVendorId} canEdit={canManage} /> : null}
+                {project ? <SupplierResources key={expandedVendorId} project={project} vendorId={expandedVendorId} /> : null}
                 <div className="grid fourColumns">
                   <span className="badge softBadge">Planned {formatMoney(vendorDetails[expandedVendorId].financial_summary.planned_total)}</span>
                   <span className="badge softBadge">Committed {formatMoney(vendorDetails[expandedVendorId].financial_summary.committed_total)}</span>
@@ -432,7 +482,7 @@ export function VendorsClientPage() {
           </div>
         ) : <StateBlock title="No vendors added yet" message={canManage ? "Add venues, decorators, caterers, photographers, and other providers as decisions take shape." : "Vendor records will appear here once the event team adds them."} />}
       </section>
-      {project && canManage ? <EventVendorQuotes key={project.id} project={project} /> : null}
+      {project && canManage ? <EventVendorQuotes key={project.id} project={project} vendors={vendors} /> : null}
     </>
   );
 }

@@ -67,8 +67,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero p { color: rgba(255, 255, 255, 0.78); font-size: 1.08rem; max-width: 760px; }
 .eyebrow { color: var(--gold) !important; font-size: 0.78rem !important; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
 .grid { align-items: stretch; display: grid; gap: 22px; margin-top: 24px; }
-.twoColumns { grid-template-columns: 1.2fr 0.8fr; }
-.threeColumns { grid-template-columns: repeat(3, 1fr); }
+.grid > * { min-width: 0; }
+.twoColumns { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+.threeColumns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .panel, .metric {
   background: rgba(255, 251, 255, 0.88);
   border: 1px solid var(--border);
@@ -101,7 +102,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .metric span { color: var(--muted); display: block; }
 .metric strong { color: var(--purple); display: block; font-size: 3rem; margin-top: 8px; }
 @media (max-width: 860px) {
-  .twoColumns, .threeColumns { grid-template-columns: 1fr; }
+  .twoColumns, .threeColumns { grid-template-columns: minmax(0, 1fr); }
   .hero { padding: 34px; }
   .navToggle { background: var(--purple); border: 0; border-radius: 999px; color: white; cursor: pointer; display: inline-flex; font-weight: 800; min-height: 42px; padding: 11px 16px; }
   .navCluster .nav { display: none; }
@@ -164,9 +165,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .primaryButton, .secondaryButton, .ghostButton, .navButton { align-items: center; display: inline-flex; gap: 8px; justify-content: center; line-height: 1.1; }
 .primaryButton[data-icon]::before, .secondaryButton[data-icon]::before, .ghostButton[data-icon]::before, .navButton[data-icon]::before { content: attr(data-icon); font-size: 1rem; font-weight: 900; line-height: 1; }
 
-.fourColumns { grid-template-columns: repeat(4, 1fr); }
-@media (max-width: 1100px) { .fourColumns { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 720px) { .fourColumns { grid-template-columns: 1fr; } }
+.fourColumns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .fourColumns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .fourColumns { grid-template-columns: minmax(0, 1fr); } }
 
 .eventCard.clickableCard { display: block; transition: transform 160ms ease, border-color 160ms ease; }
 .eventCard.clickableCard:hover { border-color: rgba(214, 169, 59, 0.75); transform: translateY(-2px); }
@@ -194,7 +195,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .navButton { background: transparent; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-weight: 700; padding: 0; }
 .primaryButton:disabled, .secondaryButton:disabled, .ghostButton:disabled, .navButton:disabled, .segmentedControl button:disabled { cursor: not-allowed; opacity: 0.55; }
-.segmentedControl { background: rgba(53, 21, 93, 0.08); border-radius: 999px; display: inline-flex; gap: 4px; margin-bottom: 18px; padding: 4px; }
+.segmentedControl { background: rgba(53, 21, 93, 0.08); border-radius: 999px; display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 4px; margin-bottom: 18px; padding: 4px; }
 .segmentedControl button { background: transparent; border: 0; border-radius: 999px; color: var(--purple); cursor: pointer; font-weight: 800; padding: 10px 14px; }
 .segmentedControl button.active { background: white; box-shadow: 0 8px 24px rgba(53, 21, 93, 0.12); }
 .panel label { color: var(--purple); display: grid; font-weight: 800; gap: 8px; }
@@ -356,7 +357,7 @@ h3 { line-height: 1.24; }
 .marketplaceFilters { display: grid; gap: 10px; grid-template-columns: 1.3fr 0.7fr; }
 .marketplaceGrid { margin-top: 2px; }
 .providerCard { overflow: hidden; padding: 0; }
-.providerCardImage { align-items: end; background-color: var(--purple-pale); background-position: center; background-size: cover; display: flex; min-height: 220px; padding: 16px; position: relative; }
+.providerCardImage { align-items: flex-end; background-color: var(--purple-pale); background-position: center; background-size: cover; display: flex; min-height: 220px; padding: 16px; position: relative; }
 .providerCardImage::after { background: linear-gradient(180deg, transparent, rgba(31, 20, 40, 0.5)); content: ""; inset: 0; position: absolute; }
 .providerCardImage span { color: white; font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; position: relative; z-index: 1; }
 .providerCardBody { display: grid; gap: 6px; padding: 20px 20px 0; }
@@ -461,8 +462,8 @@ h3 { line-height: 1.24; }
 .documentCardBody small { color: var(--muted); display: block; }
 .filterRow { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .filterRow input, .filterRow select { min-width: 150px; }
-.checkboxField { align-items: center; display: inline-flex !important; flex-direction: row; gap: 7px !important; white-space: nowrap; }
-.checkboxField input { min-height: auto; }
+.checkboxField { align-items: center; display: inline-flex !important; flex-direction: row; gap: 7px !important; white-space: normal; }
+.checkboxField input { min-height: auto; flex: none; }
 .uploadProgress { accent-color: var(--gold); width: 100%; }
 .inlineEdit { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 14px; }
 .inlineEdit textarea, .formField textarea { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--ink); min-height: 96px; padding: 13px 14px; resize: vertical; }
@@ -549,6 +550,7 @@ body {
 .authPromise { border-left: 2px solid var(--gold); display: grid; gap: 12px; margin-top: 34px; padding-left: 16px; }
 .authPromise span { color: var(--muted); font-size: 0.9rem; }
 .authPanel { margin-top: 0; max-width: none; }
+.supplierClaim { margin: 4vh auto; max-width: 560px; }
 .authPanel fieldset { border: 0; margin: 0; padding: 0; }
 .authPanel legend { color: var(--ink); font-weight: 700; padding: 0; }
 .authPanel label, .panel label { color: var(--ink); }
@@ -863,4 +865,32 @@ ul.weddingDetails { list-style: none; }
   .weddingHero { grid-template-columns: 1fr; min-height: calc(100svh - 96px); }
   .weddingHeroArt { max-width: min(100%, 320px); }
   .weddingDetails { grid-template-columns: 1fr; }
+}
+
+/* Keep native controls and their labels inside narrow planning columns. */
+.formField, .marketplaceFilters > *, .supplierEntry, .tableScroller { min-width: 0; }
+.formField { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-wrap: anywhere; }
+.formField :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { min-width: 0; width: 100%; }
+.supplierMatches { list-style: none; padding: 0; margin: 0; }
+.supplierMatches > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem; padding-block: .75rem; border-block-start: 1px solid var(--border); }
+.supplierMatches > li > div { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.supplierMatches > li p { margin: .25rem 0 0; }
+.supplierEntry .compactGrid { align-items: start; }
+.supplierEntry > .secondaryButton { justify-self: start; width: fit-content; max-width: 100%; }
+.supplierEntry form h3 { margin: 8px 0 0; }
+.supplierEntry form > .helperText { margin: 0; }
+:is(.formField, .sidebarEventSelect, .eventSwitcher, .filterRow) select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23584374' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-position: right .75rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-inline-end: 2.25rem;
+  max-width: 100%;
+}
+@media (forced-colors: active) {
+  :is(.formField, .sidebarEventSelect, .eventSwitcher, .filterRow) select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+  }
 }
