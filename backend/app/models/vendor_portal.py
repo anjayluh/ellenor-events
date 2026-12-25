@@ -44,7 +44,8 @@ class VendorBooking(Base):
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
     project_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("projects.id"), index=True)
-    vendor_user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("vendor_profiles.user_id"), index=True)
+    vendor_user_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("vendor_profiles.user_id"), index=True)
+    project_vendor_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("project_vendors.id"))
     requested_by: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id"), index=True)
     enquiry_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), unique=True)
     status: Mapped[str] = mapped_column(String, default="requested", index=True)

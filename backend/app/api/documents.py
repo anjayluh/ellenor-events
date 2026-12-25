@@ -10,6 +10,7 @@ from app.api.dependencies import get_project_membership
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.document import ProjectDocument
+from app.models.vendor import Vendor
 from app.schemas.document import DocumentCategory, DocumentMetadataUpdate, DocumentSignedUrl, DocumentSummary, ProjectDocumentRead
 from app.services.document_storage import DocumentStorageError, storage_client
 from app.services.project_document_service import (
@@ -36,11 +37,12 @@ def get_documents(
     search: str | None = None,
     category: str | None = None,
     uploader_id: UUID | None = None,
+    project_vendor_id: UUID | None = None,
     membership=Depends(get_project_membership),
     db: Session = Depends(get_db),
 ):
     require_document_viewer(membership)
-    return [serialize(document) for document in list_documents(db, project_id, include_archived=include_archived, search=search, category=category, uploader_id=uploader_id)]
+    return [serialize(document) for document in list_documents(db, project_id, include_archived=include_archived, search=search, category=category, uploader_id=uploader_id, project_vendor_id=project_vendor_id)]
 
 
 @router.get("/summary", response_model=DocumentSummary)
@@ -55,15 +57,19 @@ async def upload_document(
     file: UploadFile = File(...),
     category: DocumentCategory = Form(DocumentCategory.OTHER),
     description: str | None = Form(default=None),
+    project_vendor_id: UUID | None = Form(default=None),
     membership=Depends(get_project_membership),
     db: Session = Depends(get_db),
 ):
     require_document_manager(membership)
+    if project_vendor_id and not db.query(Vendor).filter_by(project_id=project_id, id=project_vendor_id).first():
+        raise HTTPException(404, "Supplier not found in this event")
     content = await file.read(settings.document_max_file_size_bytes + 1)
     safe_name, mime_type = validate_file(file.filename, file.content_type, content, settings.document_max_file_size_bytes)
     document = ProjectDocument(
         id=uuid4(),
         project_id=project_id,
+        project_vendor_id=project_vendor_id,
         uploaded_by_user_id=membership.user_id,
         original_filename=(file.filename or safe_name)[:255],
         storage_path=f"projects/{project_id}/documents/{{document_id}}/{safe_name}",

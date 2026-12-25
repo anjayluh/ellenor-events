@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models.budget import Budget
 from app.models.staff_member import StaffMember
+from app.models.vendor_catalog import VendorMedia, VendorService
 from app.models.vendor_portal import VendorProfile
 
 from conftest import auth_headers, create_project_with_member, create_user
@@ -107,10 +108,27 @@ def test_vendor_profile_marketplace_booking_and_payments(client, db_session: Ses
     )
     assert portfolio.status_code == 200
 
+    db_session.add_all([
+        VendorMedia(vendor_user_id=vendor.id, media_kind="COVER", media_url="https://example.com/cover.jpg",
+                    alt_text="Public cover", sort_order=0),
+        VendorMedia(vendor_user_id=vendor.id, media_kind="PROFILE", media_url="https://example.com/profile.jpg",
+                    alt_text="Public profile", sort_order=1),
+        VendorMedia(vendor_user_id=vendor.id, media_kind="COVER", media_url="https://example.com/private.jpg",
+                    alt_text="Private cover", sort_order=-1, is_public=False),
+        VendorService(vendor_user_id=vendor.id, name="Custom tent setup", category="DECOR", is_active=True),
+        VendorService(vendor_user_id=vendor.id, name="Hidden catering", category="CATERING", is_active=False),
+    ])
+    db_session.commit()
+
     marketplace = client.get("/vendors/marketplace")
     assert marketplace.status_code == 200
     assert marketplace.json()[0]["business_name"] == "Pearl Decor"
     assert "payment_details" not in marketplace.json()[0]
+    assert marketplace.json()[0]["cover_image_url"] == "https://example.com/cover.jpg"
+    assert client.get("/vendors/marketplace", headers=auth_headers(owner)).json() == marketplace.json()
+    assert client.get("/vendors/marketplace", params={"category": "unmatched"}).json() == []
+    assert client.get("/vendors/marketplace", params={"q": "tent setup", "limit": 1}).json() == marketplace.json()
+    assert client.get("/vendors/marketplace", params={"q": "Hidden catering"}).json() == []
 
     booking = client.post(
         f"/vendors/projects/{project.id}/bookings",

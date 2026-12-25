@@ -62,8 +62,10 @@ def validate_file(filename: str | None, mime_type: str | None, content: bytes, m
     return safe_filename(filename), mime_type.lower()
 
 
-def list_documents(db: Session, project_id: UUID, *, include_archived: bool, search: str | None, category: str | None, uploader_id: UUID | None) -> list[ProjectDocument]:
+def list_documents(db: Session, project_id: UUID, *, include_archived: bool, search: str | None, category: str | None, uploader_id: UUID | None, project_vendor_id: UUID | None = None) -> list[ProjectDocument]:
     query = db.query(ProjectDocument).filter(ProjectDocument.project_id == project_id)
+    if project_vendor_id:
+        query = query.filter(ProjectDocument.project_vendor_id == project_vendor_id)
     if not include_archived:
         query = query.filter(ProjectDocument.is_archived.is_(False))
     if search:

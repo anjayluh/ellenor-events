@@ -262,3 +262,38 @@ def test_vercel_production_never_falls_back_to_localhost_for_auth_links():
         "/login",
         fallback_url="http://localhost:3000/login",
     ) == "https://ellenor-events.vercel.app/login"
+def test_local_auth_rejects_remote_database_bind():
+    from types import SimpleNamespace
+
+    import pytest
+    from fastapi import HTTPException
+    from sqlalchemy.engine import make_url
+
+    from app.services.auth_service import require_local_auth_database
+
+    remote = SimpleNamespace(get_bind=lambda: SimpleNamespace(url=make_url("postgresql://db.example.com/test")))
+    with pytest.raises(HTTPException) as error:
+        require_local_auth_database(remote)
+    assert error.value.status_code == 503
+
+    for address in ("sqlite:///:memory:", "postgresql://localhost/test", "postgresql:///test?host=/tmp"):
+        local = SimpleNamespace(get_bind=lambda: SimpleNamespace(url=make_url(address)))
+        require_local_auth_database(local)
+
+
+def test_supabase_mode_rejects_local_tokens(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    import pytest
+    from fastapi import HTTPException
+
+    from app.api.dependencies import get_current_user
+    from app.core.config import settings
+    from app.core.security import create_access_token
+
+    token = create_access_token(uuid4())
+    monkeypatch.setattr(settings, "auth_provider", "supabase")
+    with pytest.raises(HTTPException) as error:
+        get_current_user(credentials=SimpleNamespace(credentials=token), x_user_id=None, db=None)
+    assert error.value.status_code == 401

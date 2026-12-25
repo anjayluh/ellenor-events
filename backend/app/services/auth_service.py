@@ -25,6 +25,19 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def require_local_auth_database(db: Session) -> None:
+    url = db.get_bind().url
+    socket_host = url.query.get("host")
+    if url.get_backend_name() == "sqlite":
+        return
+    if url.get_backend_name() == "postgresql" and (
+        (url.host in {"localhost", "127.0.0.1", "::1"} and not socket_host)
+        or (not url.host and isinstance(socket_host, str) and socket_host.startswith("/"))
+    ):
+        return
+    raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Local sign-in is unavailable for this database.")
+
+
 def hash_password_marker(email: str, password: str) -> str:
     message = f"{email}:{password}".encode("utf-8")
     key = settings.jwt_signing_secret.encode("utf-8")
@@ -32,6 +45,7 @@ def hash_password_marker(email: str, password: str) -> str:
 
 
 def get_or_create_local_user(db: Session, email: str, name: str | None = None, account_type: AccountType = AccountType.EVENT_OWNER) -> User:
+    require_local_auth_database(db)
     normalized_email = normalize_email(email)
     user = db.query(User).filter(User.email == normalized_email).first()
     if user:

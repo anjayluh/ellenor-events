@@ -1,12 +1,13 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Security, status
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.responses import Response
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import CurrentUser, get_current_user, get_project_membership, membership_role
+from app.api.dependencies import CurrentUser, bearer_scheme, get_current_user, get_project_membership, membership_role, trusted_backend_write
 from app.core.config import settings
 from app.core.permissions import VENDORS_MANAGE_PERMISSION, PROJECT_ADMIN_ROLES, require_permission, require_role
 from app.db.session import get_db
@@ -40,14 +41,24 @@ from app.schemas.vendor_catalog import (
     VendorPackageUpdate,
     VendorQuoteApproval,
     VendorQuoteConfirmation,
+    ManualSupplierQuote,
     VendorServiceCreate,
     VendorServiceRead,
     VendorServiceUpdate,
 )
 from app.services.audit_service import write_audit_log
 from app.services.project_budget_service import create_budget_item, require_budget_manager
+from app.schemas.vendor import SupplierClaimRequest
+from app.services.supplier_claims import accept_supplier_claim
 
 router = APIRouter()
+
+
+@router.post("/supplier-claims/accept")
+def accept_claim(payload: SupplierClaimRequest, current_user: CurrentUser = Depends(get_current_user),
+                 credentials: HTTPAuthorizationCredentials = Security(bearer_scheme), db: Session = Depends(get_db)):
+    accept_supplier_claim(db, current_user, credentials.credentials, payload.token)
+    return {"status": "linked"}
 
 
 def require_service_provider(current_user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
@@ -142,6 +153,7 @@ def serialize_vendor_booking(db: Session, booking: VendorBooking) -> VendorBooki
         id=booking.id,
         project_id=booking.project_id,
         vendor_user_id=booking.vendor_user_id,
+        project_vendor_id=booking.project_vendor_id,
         requested_by=booking.requested_by,
         enquiry_id=booking.enquiry_id,
         status=booking.status,
@@ -193,31 +205,59 @@ def vendor_booking_calendar_response(booking: VendorBooking, project: Project) -
 
 
 @router.get("/marketplace", response_model=list[VendorProfilePublicRead])
-def list_vendor_marketplace(category: str | None = None, db: Session = Depends(get_db)):
-    query = db.query(VendorProfile).join(User, User.id == VendorProfile.user_id).filter(VendorProfile.status == "active", User.account_type == "SERVICE_PROVIDER", User.status == "ACTIVE", User.deleted_at.is_(None))
+def list_vendor_marketplace(
+    category: str | None = None, q: str | None = Query(default=None, max_length=120),
+    limit: int | None = Query(default=None, ge=1, le=100), db: Session = Depends(get_db),
+):
+    cover_image = (
+        db.query(VendorMedia.media_url)
+        .filter(
+            VendorMedia.vendor_user_id == VendorProfile.user_id,
+            VendorMedia.is_public.is_(True),
+            VendorMedia.media_kind.in_(("COVER", "PROFILE")),
+        )
+        .order_by(VendorMedia.sort_order, VendorMedia.created_at.desc(), VendorMedia.id)
+        .limit(1)
+        .correlate(VendorProfile)
+        .scalar_subquery()
+    )
+    query = db.query(VendorProfile, cover_image.label("cover_image_url")).join(
+        User, User.id == VendorProfile.user_id
+    ).filter(
+        VendorProfile.status == "active",
+        User.account_type == "SERVICE_PROVIDER",
+        User.status == "ACTIVE",
+        User.deleted_at.is_(None),
+    )
     if category:
         query = query.filter(VendorProfile.category == category)
-    profiles = query.order_by(VendorProfile.business_name.asc()).all()
+    if q and (term := q.strip()):
+        matching_service = db.query(VendorService.id).filter(
+            VendorService.vendor_user_id == VendorProfile.user_id, VendorService.is_active.is_(True),
+            or_(VendorService.name.icontains(term, autoescape=True), VendorService.category.icontains(term, autoescape=True)),
+        ).exists()
+        query = query.filter(or_(
+            VendorProfile.business_name.icontains(term, autoescape=True),
+            VendorProfile.category.icontains(term, autoescape=True),
+            VendorProfile.location.icontains(term, autoescape=True),
+            matching_service,
+        ))
+    query = query.order_by(VendorProfile.business_name.asc(), VendorProfile.user_id)
+    if limit is not None:
+        query = query.limit(limit)
     return [
-        VendorProfilePublicRead.model_validate({
-            "user_id": profile.user_id,
-            "business_name": profile.business_name,
-            "category": profile.category,
-            "contact_email": profile.contact_email,
-            "contact_phone": profile.contact_phone,
-            "location": profile.location,
-            "bio": profile.bio,
-            "status": profile.status,
-            "cover_image_url": db.query(VendorMedia.media_url)
-            .filter(
-                VendorMedia.vendor_user_id == profile.user_id,
-                VendorMedia.is_public.is_(True),
-                VendorMedia.media_kind.in_(["COVER", "PROFILE"]),
-            )
-            .order_by(VendorMedia.sort_order, VendorMedia.created_at.desc())
-            .scalar(),
-        })
-        for profile in profiles
+        VendorProfilePublicRead(
+            user_id=profile.user_id,
+            business_name=profile.business_name,
+            category=profile.category,
+            contact_email=profile.contact_email,
+            contact_phone=profile.contact_phone,
+            location=profile.location,
+            bio=profile.bio,
+            status=profile.status,
+            cover_image_url=image_url,
+        )
+        for profile, image_url in query
     ]
 
 
@@ -384,6 +424,30 @@ def lock_project_quote(db: Session, project_id: UUID, enquiry_id: UUID) -> Vendo
     return enquiry
 
 
+@router.post("/projects/{project_id}/manual-quotes", response_model=VendorEnquiryRead)
+def record_manual_quote(project_id: UUID, payload: ManualSupplierQuote, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
+    require_permission(membership_role(membership), getattr(membership, "permissions_json", None), PROJECT_ADMIN_ROLES, VENDORS_MANAGE_PERMISSION)
+    supplier = db.query(Vendor).filter_by(project_id=project_id, id=payload.project_vendor_id).with_for_update().first()
+    if not supplier:
+        raise HTTPException(404, "Supplier not found in this event")
+    with trusted_backend_write(db):
+        enquiry = VendorEnquiry(project_id=project_id, project_vendor_id=supplier.id, vendor_user_id=None,
+                                requested_by=membership.user_id, subject=payload.subject.strip(),
+                                message="Quotation recorded by the event team.", status="PENDING")
+        db.add(enquiry)
+        db.flush()
+        enquiry.status = "QUOTED"
+        enquiry.quote_amount = payload.quote_amount
+        enquiry.quote_currency = payload.quote_currency
+        enquiry.quote_notes = payload.quote_notes
+        enquiry.responded_at = datetime.now(timezone.utc)
+        write_audit_log(db, "vendor.manual_quote_recorded", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id)})
+        db.flush()
+        result = VendorEnquiryRead.model_validate(enquiry)
+        db.commit()
+    return result
+
+
 @router.post("/projects/{project_id}/enquiries/{enquiry_id}/approve", response_model=VendorEnquiryRead)
 def approve_project_quote(project_id: UUID, enquiry_id: UUID, payload: VendorQuoteApproval, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
     require_role(membership_role(membership), PROJECT_ADMIN_ROLES)
@@ -394,11 +458,13 @@ def approve_project_quote(project_id: UUID, enquiry_id: UUID, payload: VendorQuo
         return enquiry
     if enquiry.status != "QUOTED":
         raise HTTPException(409, "Only a submitted quotation can be approved")
-    enquiry.status = "ACCEPTED"
-    enquiry.approved_at = enquiry.updated_at = datetime.now(timezone.utc)
-    enquiry.approved_by = membership.user_id
-    write_audit_log(db, "vendor.quote_approved", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id)})
-    db.commit()
+    with trusted_backend_write(db):
+        enquiry.status = "ACCEPTED"
+        enquiry.approved_at = enquiry.updated_at = datetime.now(timezone.utc)
+        enquiry.approved_by = membership.user_id
+        write_audit_log(db, "vendor.quote_approved", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id)})
+        db.flush()
+        db.commit()
     db.refresh(enquiry)
     return enquiry
 
@@ -416,20 +482,24 @@ def confirm_project_quote(project_id: UUID, enquiry_id: UUID, membership=Depends
         if not item:
             raise HTTPException(409, "This booking is missing its budget commitment. Contact the event owner.")
         return VendorQuoteConfirmation(booking_id=booking.id, budget_item_id=item.id)
-    supplier = db.query(Vendor).filter_by(project_id=project_id, provider_user_id=enquiry.vendor_user_id).with_for_update().first()
+    supplier = (db.query(Vendor).filter_by(project_id=project_id, id=enquiry.project_vendor_id).with_for_update().first()
+                if enquiry.project_vendor_id else
+                db.query(Vendor).filter_by(project_id=project_id, provider_user_id=enquiry.vendor_user_id).with_for_update().first())
     if not supplier:
         raise HTTPException(409, "Save this provider to the event shortlist before confirming their booking")
-    booking = VendorBooking(project_id=project_id, vendor_user_id=enquiry.vendor_user_id, enquiry_id=enquiry.id, requested_by=membership.user_id, status="booked")
-    db.add(booking)
-    db.flush()
-    item = create_budget_item(db, project_id, ProjectBudgetItemCreate(
-        name=enquiry.subject, category=supplier.category, vendor_id=supplier.id, currency=enquiry.quote_currency,
-        planned_amount=enquiry.quote_amount, committed_amount=enquiry.quote_amount, status="COMMITTED",
-    ), created_by_user_id=membership.user_id)
-    item.booking_id = booking.id
-    result = VendorQuoteConfirmation(booking_id=booking.id, budget_item_id=item.id)
-    write_audit_log(db, "vendor.quote_booking_confirmed", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id), "booking_id": str(booking.id), "budget_item_id": str(item.id)})
-    db.commit()
+    with trusted_backend_write(db):
+        booking = VendorBooking(project_id=project_id, vendor_user_id=enquiry.vendor_user_id, project_vendor_id=enquiry.project_vendor_id, enquiry_id=enquiry.id, requested_by=membership.user_id, status="booked")
+        db.add(booking)
+        db.flush()
+        item = create_budget_item(db, project_id, ProjectBudgetItemCreate(
+            name=enquiry.subject, category=supplier.category, vendor_id=supplier.id, currency=enquiry.quote_currency,
+            planned_amount=enquiry.quote_amount, committed_amount=enquiry.quote_amount, status="COMMITTED",
+        ), created_by_user_id=membership.user_id)
+        item.booking_id = booking.id
+        result = VendorQuoteConfirmation(booking_id=booking.id, budget_item_id=item.id)
+        write_audit_log(db, "vendor.quote_booking_confirmed", actor_user_id=membership.user_id, project_id=project_id, metadata={"enquiry_id": str(enquiry.id), "booking_id": str(booking.id), "budget_item_id": str(item.id)})
+        db.flush()
+        db.commit()
     return result
 
 

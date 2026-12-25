@@ -149,6 +149,9 @@ def test_pending_account_deletion_can_be_retried_by_admin(client, db_session, mo
     target.status = "DELETION_PENDING"
     db_session.commit()
     monkeypatch.setattr(settings, "auth_provider", "supabase")
+    monkeypatch.setattr(settings, "supabase_url", "https://test.example.com")
+    monkeypatch.setattr(settings, "supabase_anon_key", "test-key")
+    monkeypatch.setattr("app.api.dependencies.decode_supabase_access_token", lambda token: (admin.id, {}))
     monkeypatch.setattr("app.api.admin.delete_supabase_auth_user", lambda user_id, missing_ok=False: None)
 
     response = client.post(f"/admin/users/{target.id}/deletion-retry", headers=auth_headers(admin))
@@ -165,6 +168,9 @@ def test_failed_pending_account_deletion_remains_blocked(client, db_session, mon
     target.status = "DELETION_PENDING"
     db_session.commit()
     monkeypatch.setattr(settings, "auth_provider", "supabase")
+    monkeypatch.setattr(settings, "supabase_url", "https://test.example.com")
+    monkeypatch.setattr(settings, "supabase_anon_key", "test-key")
+    monkeypatch.setattr("app.api.dependencies.decode_supabase_access_token", lambda token: (admin.id, {}))
 
     def fail_delete(user_id, missing_ok=False):
         raise HTTPException(status_code=502, detail="Auth unavailable")

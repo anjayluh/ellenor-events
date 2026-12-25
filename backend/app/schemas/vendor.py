@@ -44,6 +44,8 @@ class VendorBase(BaseModel):
     @model_validator(mode="after")
     def clean_vendor(self):
         self.name = self.name.strip()
+        if len(self.name) < 2 or not any(character.isalnum() for character in self.name):
+            raise ValueError("Enter a supplier name")
         self.category = self.category.strip()
         self.status = self.status.strip().upper()
         if self.contact_person is not None:
@@ -64,7 +66,52 @@ class VendorBase(BaseModel):
 
 
 class VendorCreate(VendorBase):
-    pass
+    supplier_identity_id: UUID | None = None
+    create_distinct_identity: bool = False
+    reviewed_match_ids: list[UUID] = Field(default_factory=list, max_length=250)
+
+
+class SupplierMatch(BaseModel):
+    id: UUID
+    name: str
+    category: str
+    address: str | None
+    outcome: str
+    signals: list[str]
+
+
+class SupplierDirectoryEntry(BaseModel):
+    id: UUID
+    name: str
+    category: str
+    aliases: list[str]
+    provider_user_id: UUID | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SupplierAliasUpdate(BaseModel):
+    aliases: list[str] = Field(max_length=20)
+
+    @model_validator(mode="after")
+    def clean_aliases(self):
+        self.aliases = list(dict.fromkeys(alias.strip() for alias in self.aliases if alias.strip()))
+        if any(len(alias) > 180 for alias in self.aliases):
+            raise ValueError("Aliases must be at most 180 characters")
+        return self
+
+
+class SupplierInviteRequest(BaseModel):
+    email: EmailStr
+
+
+class SupplierClaimRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+
+
+class SupplierIdentityPair(BaseModel):
+    source_id: UUID
+    target_id: UUID
 
 
 class VendorUpdate(BaseModel):
@@ -124,6 +171,7 @@ class VendorFinancialSummary(BaseModel):
 class VendorRead(BaseModel):
     id: UUID
     project_id: UUID
+    supplier_identity_id: UUID | None = None
     provider_user_id: UUID | None = None
     name: str
     category: str
@@ -171,3 +219,15 @@ class VendorSummary(BaseModel):
     paid_total: Decimal
     variance_amount: Decimal
     vendor_usage: VendorUsageRead
+class VendorSpaceCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=180)
+    description: str | None = Field(default=None, max_length=4000)
+    capacity: int | None = Field(default=None, gt=0)
+
+
+class VendorSpaceRead(VendorSpaceCreate):
+    id: UUID
+    project_id: UUID
+    vendor_id: UUID
+
+    model_config = ConfigDict(from_attributes=True)

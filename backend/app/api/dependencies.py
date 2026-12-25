@@ -14,7 +14,7 @@ from app.core.security import decode_access_token, decode_supabase_access_token
 from app.db.session import get_db
 from app.models.project_member import ProjectMember
 from app.models.user import User
-from app.services.auth_service import normalize_email, supabase_auth_headers, supabase_auth_url
+from app.services.auth_service import normalize_email, require_local_auth_database, supabase_auth_headers, supabase_auth_url
 from app.services.subscription_service import require_project_write_access
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -144,6 +144,8 @@ def get_current_user(
 
     if credentials:
         try:
+            if settings.auth_provider != "local":
+                raise ValueError("Local tokens are not accepted")
             user_id = decode_access_token(credentials.credentials)
         except ValueError as exc:
             if not settings.uses_remote_supabase_auth:
@@ -160,6 +162,9 @@ def get_current_user(
 
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Bearer token is required")
+
+    if settings.auth_provider == "local":
+        require_local_auth_database(db)
 
     apply_supabase_rls_context(db, user_id)
 

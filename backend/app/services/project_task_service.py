@@ -106,6 +106,7 @@ def serialize_task(task: Task, users: dict[UUID, User] | None = None) -> TaskRea
     return TaskRead(
         id=task.id,
         project_id=task.project_id,
+        project_vendor_id=task.project_vendor_id,
         function_id=task.function_id,
         meeting_id=task.meeting_id,
         title=task.title,
@@ -131,6 +132,7 @@ def list_project_tasks(
     project_id: UUID,
     *,
     function_id: UUID | None = None,
+    project_vendor_id: UUID | None = None,
     current_user_id: UUID,
     search: str | None = None,
     status_filter: str | None = None,
@@ -147,6 +149,8 @@ def list_project_tasks(
     query = db.query(Task).filter(Task.project_id == project_id)
     if function_id is not None:
         query = query.filter(Task.function_id == function_id)
+    if project_vendor_id is not None:
+        query = query.filter(Task.project_vendor_id == project_vendor_id)
     if search:
         pattern = f"%{search.strip()}%"
         query = query.filter(or_(Task.title.ilike(pattern), Task.description.ilike(pattern)))
@@ -174,9 +178,14 @@ def create_project_task(db: Session, project_id: UUID, payload: TaskCreate, *, c
     validate_function(db, project_id, payload.function_id)
     validate_assignee(db, project_id, payload.assigned_to)
     validate_meeting(db, project_id, payload.meeting_id)
+    if payload.project_vendor_id:
+        from app.models.vendor import Vendor
+        if not db.query(Vendor).filter_by(project_id=project_id, id=payload.project_vendor_id).first():
+            raise HTTPException(status_code=404, detail="Supplier not found in this event")
     task = Task(
         project_id=project_id,
         function_id=payload.function_id,
+        project_vendor_id=payload.project_vendor_id,
         title=payload.title.strip(),
         description=clean_optional(payload.description),
         assigned_to=payload.assigned_to,

@@ -130,7 +130,8 @@ class VendorEnquiryCreate(BaseModel):
 class VendorEnquiryRead(BaseModel):
     id: UUID
     project_id: UUID
-    vendor_user_id: UUID
+    vendor_user_id: UUID | None
+    project_vendor_id: UUID | None = None
     requested_by: UUID
     service_id: UUID | None = None
     package_id: UUID | None = None
@@ -172,3 +173,18 @@ class VendorQuoteApproval(BaseModel):
 class VendorQuoteConfirmation(BaseModel):
     booking_id: UUID
     budget_item_id: UUID
+
+
+class ManualSupplierQuote(BaseModel):
+    project_vendor_id: UUID
+    subject: str = Field(min_length=2, max_length=180)
+    quote_amount: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    quote_currency: str = Field(default="UGX", pattern=r"^[A-Z]{3}$")
+    quote_notes: str | None = Field(default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def clean_subject(self):
+        self.subject = self.subject.strip()
+        if len(self.subject) < 2:
+            raise ValueError("Enter a quotation title")
+        return self

@@ -28,6 +28,27 @@ def guest_payload(**overrides):
     return payload
 
 
+def test_guest_match_suggestions_are_scoped_and_do_not_merge(client, db_session: Session):
+    owner = create_user(db_session, name="Owner")
+    outsider = create_user(db_session, name="Outsider")
+    project = create_project_with_member(db_session, owner, title="Guest matches")
+    other = create_project_with_member(db_session, outsider, title="Private event")
+    grant_guest_entitlements(db_session, project)
+    grant_guest_entitlements(db_session, other)
+    db_session.commit()
+    path = f"/projects/{project.id}/guests"
+    created = client.post(path, headers=auth_headers(owner), json=guest_payload())
+    assert created.status_code == 200
+    private = client.post(f"/projects/{other.id}/guests", headers=auth_headers(outsider), json=guest_payload())
+    assert private.status_code == 200
+    matches = client.post(path + "/matches", headers=auth_headers(owner), json=guest_payload(first_name=" AUNTIE ", phone="0700111222"))
+    assert matches.status_code == 200
+    assert [item["id"] for item in matches.json()] == [created.json()["id"]]
+    assert set(matches.json()[0]["signals"]) == {"Same name", "Same email", "Same phone"}
+    assert client.post(path + "/matches", headers=auth_headers(outsider), json=guest_payload()).status_code == 403
+    assert len(client.get(path, headers=auth_headers(owner)).json()) == 1
+
+
 def test_project_guest_crud_search_filter_and_authorization(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     outsider = create_user(db_session, name="Outsider")

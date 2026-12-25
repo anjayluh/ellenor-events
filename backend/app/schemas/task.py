@@ -10,6 +10,7 @@ TASK_CATEGORIES = {"GENERAL", "PROGRAM", "FINANCE", "GUESTS", "VENDORS", "LOGIST
 
 class TaskCreate(BaseModel):
     function_id: UUID | None = None
+    project_vendor_id: UUID | None = None
     title: str = Field(min_length=3, max_length=180)
     description: str | None = Field(default=None, max_length=2000)
     assigned_to: UUID | None = None
@@ -92,6 +93,7 @@ class TaskUpdate(BaseModel):
 
 class TaskRead(BaseModel):
     function_id: UUID | None = None
+    project_vendor_id: UUID | None = None
     id: UUID
     project_id: UUID
     meeting_id: UUID | None = None

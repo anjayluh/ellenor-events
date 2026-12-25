@@ -13,6 +13,7 @@ from app.schemas.project_guest import (
     GuestInviteSend,
     GuestInviteSendRead,
     GuestFunctionStatus,
+    GuestMatch,
     PublicFunctionInviteRead,
     PublicFunctionRsvpUpdate,
     PublicGuestInviteRead,
@@ -43,6 +44,7 @@ from app.services.project_guest_service import (
     public_invitation_by_token,
     update_project_guest,
 )
+from app.services.guest_matching import guest_matches
 
 router = APIRouter()
 public_router = APIRouter()
@@ -107,6 +109,17 @@ def guest_summary(project_id: UUID, membership=Depends(get_project_membership), 
         guest_usage=guest_usage(db, project),
         invitation_email_usage=invitation_email_usage(db, project),
     )
+
+
+@router.post("/matches", response_model=list[GuestMatch])
+def find_guest_matches(
+    project_id: UUID,
+    payload: ProjectGuestCreate,
+    membership=Depends(get_project_membership),
+    db: Session = Depends(get_db),
+):
+    require_guest_manager(membership)
+    return guest_matches(db, project_id, payload)
 
 
 @router.post("", response_model=ProjectGuestRead)

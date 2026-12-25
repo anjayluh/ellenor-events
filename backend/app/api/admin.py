@@ -17,6 +17,9 @@ from app.models.project import Project
 from app.models.staff_member import StaffMember
 from app.models.user import User
 from app.models.vendor_portal import VendorProfile
+from app.models.vendor import SupplierIdentity
+from app.schemas.vendor import SupplierIdentityPair
+from app.services.supplier_identity_admin import merge_supplier_identities
 from app.schemas.admin import AdminPermissionGrant, AuditLogRead, CustomerAccountAdminRead, StaffMemberRead, UserAdminRead, UserStatusUpdate, VendorProfileStatusUpdate
 from app.schemas.billing import (
     CustomerSubscriptionRead,
@@ -54,6 +57,37 @@ from app.services.audit_service import write_audit_log
 from app.services.auth_service import delete_supabase_auth_user, normalize_email, soft_delete_local_user
 
 router = APIRouter()
+
+
+@router.get("/supplier-identities")
+def list_supplier_identities(current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    require_admin_permission("admin.vendors.view", current_user, db)
+    with trusted_backend_write(db):
+        entries = db.query(SupplierIdentity).filter_by(merged_into_id=None).order_by(SupplierIdentity.created_at.desc()).limit(250).all()
+        return [{"id": entry.id, "account_id": entry.customer_account_id, "name": entry.name,
+                 "category": entry.category, "aliases": entry.aliases or [], "linked": bool(entry.provider_user_id)} for entry in entries]
+
+
+@router.post("/supplier-identities/merge")
+def merge_supplier_identity_pair(payload: SupplierIdentityPair, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    staff = require_admin_permission("admin.vendors.manage", current_user, db)
+    merge_supplier_identities(db, payload.source_id, payload.target_id, staff.user_id)
+    return {"status": "merged"}
+
+
+@router.post("/supplier-identities/distinct")
+def mark_supplier_identities_distinct(payload: SupplierIdentityPair, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    staff = require_admin_permission("admin.vendors.manage", current_user, db)
+    if payload.source_id == payload.target_id:
+        raise HTTPException(422, "Choose two different businesses.")
+    with trusted_backend_write(db):
+        entries = db.query(SupplierIdentity).filter(SupplierIdentity.id.in_([payload.source_id, payload.target_id]), SupplierIdentity.merged_into_id.is_(None)).all()
+        if len(entries) != 2 or entries[0].customer_account_id != entries[1].customer_account_id:
+            raise HTTPException(404, "Businesses must belong to the same account.")
+        write_audit_log(db, "supplier.identities_distinct", actor_user_id=staff.user_id,
+                        metadata={"source_id": str(payload.source_id), "target_id": str(payload.target_id)})
+    db.commit()
+    return {"status": "recorded"}
 
 ALL_ADMIN_PERMISSIONS = {
     "admin.users.view",

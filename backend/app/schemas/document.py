@@ -26,6 +26,7 @@ class DocumentMetadataUpdate(BaseModel):
 class ProjectDocumentRead(BaseModel):
     id: UUID
     project_id: UUID
+    project_vendor_id: UUID | None = None
     uploaded_by_user_id: UUID
     original_filename: str
     mime_type: str

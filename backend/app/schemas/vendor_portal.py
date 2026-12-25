@@ -63,7 +63,8 @@ class VendorBookingUpdate(BaseModel):
 class VendorBookingRead(BaseModel):
     id: UUID
     project_id: UUID
-    vendor_user_id: UUID
+    vendor_user_id: UUID | None
+    project_vendor_id: UUID | None = None
     requested_by: UUID
     enquiry_id: UUID | None = None
     status: str

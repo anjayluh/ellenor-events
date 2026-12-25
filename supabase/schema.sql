@@ -1810,3 +1810,149 @@ $$;
 
 create trigger guard_vendor_quote_approval before insert or update on public.vendor_enquiries
 for each row execute function public.guard_vendor_quote_approval();
+
+begin;
+
+create table public.supplier_identities (
+  id uuid primary key default gen_random_uuid(),
+  customer_account_id uuid not null references public.customer_accounts(id),
+  provider_user_id uuid references public.vendor_profiles(user_id),
+  merged_into_id uuid references public.supplier_identities(id),
+  name varchar(180) not null check (length(trim(name)) >= 2),
+  category varchar(80) not null,
+  aliases jsonb not null default '[]'::jsonb check (jsonb_typeof(aliases) = 'array'),
+  created_at timestamptz not null default now(),
+  unique (customer_account_id, provider_user_id)
+);
+create index idx_supplier_identities_account on public.supplier_identities(customer_account_id);
+alter table public.supplier_identities enable row level security;
+revoke all on public.supplier_identities from anon, authenticated;
+grant select on public.supplier_identities to authenticated;
+create policy supplier_identities_account_read on public.supplier_identities for select to authenticated
+  using (public.is_customer_account_member(customer_account_id));
+
+alter table public.project_vendors add column supplier_identity_id uuid references public.supplier_identities(id);
+create index idx_project_vendors_supplier_identity on public.project_vendors(supplier_identity_id);
+create unique index uq_project_vendors_supplier_identity on public.project_vendors(project_id, supplier_identity_id)
+  where supplier_identity_id is not null;
+
+create function public.guard_supplier_identity_project() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.supplier_identity_id is not null and not exists (
+    select 1 from public.supplier_identities s join public.projects p on p.customer_account_id = s.customer_account_id
+    where s.id = new.supplier_identity_id and p.id = new.project_id and s.merged_into_id is null
+      and (new.provider_user_id is null or s.provider_user_id = new.provider_user_id)
+  ) then
+    raise exception 'Supplier identity must belong to the event account' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger guard_supplier_identity_project before insert or update of project_id, supplier_identity_id, provider_user_id
+  on public.project_vendors for each row execute function public.guard_supplier_identity_project();
+
+create function public.guard_project_supplier_account() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.customer_account_id is distinct from old.customer_account_id and exists (
+    select 1 from public.project_vendors where project_id = old.id and supplier_identity_id is not null
+  ) then
+    raise exception 'Cannot move an event with linked supplier identities' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger guard_project_supplier_account before update of customer_account_id on public.projects
+  for each row execute function public.guard_project_supplier_account();
+
+commit;
+begin;
+
+create table public.supplier_claim_invites (
+  id uuid primary key default gen_random_uuid(),
+  supplier_identity_id uuid not null references public.supplier_identities(id),
+  project_id uuid not null,
+  vendor_id uuid not null,
+  invited_email text not null,
+  token_hash text not null unique check (length(token_hash) = 64),
+  expires_at timestamptz not null,
+  created_by uuid not null references public.users(id),
+  claimed_by uuid references public.users(id),
+  claimed_at timestamptz,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now(),
+  foreign key (project_id, vendor_id) references public.project_vendors(project_id, id),
+  check ((claimed_by is null) = (claimed_at is null))
+);
+create index idx_supplier_claim_identity on public.supplier_claim_invites(supplier_identity_id);
+alter table public.supplier_claim_invites enable row level security;
+revoke all on public.supplier_claim_invites from anon, authenticated;
+
+commit;
+begin;
+
+alter table public.vendor_enquiries
+  alter column vendor_user_id drop not null,
+  add column project_vendor_id uuid,
+  add constraint enquiry_supplier_same_project foreign key (project_id, project_vendor_id)
+    references public.project_vendors(project_id, id),
+  add constraint enquiry_supplier_kind check ((vendor_user_id is null) <> (project_vendor_id is null)),
+  add unique (project_id, project_vendor_id, id);
+
+alter table public.vendor_bookings
+  alter column vendor_user_id drop not null,
+  add column project_vendor_id uuid,
+  add constraint booking_supplier_same_project foreign key (project_id, project_vendor_id)
+    references public.project_vendors(project_id, id),
+  add constraint booking_supplier_kind check ((vendor_user_id is null) <> (project_vendor_id is null)),
+  add constraint booking_manual_enquiry_same_supplier foreign key (project_id, project_vendor_id, enquiry_id)
+    references public.vendor_enquiries(project_id, project_vendor_id, id) deferrable initially deferred;
+
+create function public.guard_manual_supplier_quotes() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if (new.project_vendor_id is not null or (tg_op = 'UPDATE' and old.project_vendor_id is not null))
+      and current_user in ('anon', 'authenticated') then
+    raise exception 'Manual supplier records must be managed through the event API' using errcode = '42501';
+  end if;
+  if tg_op = 'UPDATE' and new.project_vendor_id is distinct from old.project_vendor_id then
+    raise exception 'Supplier identity cannot be changed' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger guard_manual_enquiry before insert or update on public.vendor_enquiries
+  for each row execute function public.guard_manual_supplier_quotes();
+create trigger guard_manual_booking before insert or update on public.vendor_bookings
+  for each row execute function public.guard_manual_supplier_quotes();
+
+create table public.project_vendor_spaces (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null,
+  vendor_id uuid not null,
+  name varchar(180) not null check (length(trim(name)) >= 2),
+  description text,
+  capacity integer check (capacity is null or capacity > 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz,
+  foreign key (project_id, vendor_id) references public.project_vendors(project_id, id) on delete cascade
+);
+create index idx_project_vendor_spaces_vendor on public.project_vendor_spaces(project_id, vendor_id);
+create unique index uq_project_vendor_space_name on public.project_vendor_spaces(vendor_id, lower(trim(name)));
+alter table public.project_vendor_spaces enable row level security;
+revoke all on public.project_vendor_spaces from anon, authenticated;
+grant select on public.project_vendor_spaces to authenticated;
+create policy project_vendor_spaces_read on public.project_vendor_spaces for select to authenticated
+  using (public.has_project_role(project_id, array['OWNER','PARTNER','COMMITTEE_CHAIR']));
+
+alter table public.tasks add column project_vendor_id uuid,
+  add constraint task_supplier_same_project foreign key (project_id, project_vendor_id)
+    references public.project_vendors(project_id, id);
+alter table public.project_documents add column project_vendor_id uuid,
+  add constraint document_supplier_same_project foreign key (project_id, project_vendor_id)
+    references public.project_vendors(project_id, id);
+create index idx_tasks_project_supplier on public.tasks(project_id, project_vendor_id);
+create index idx_documents_project_supplier on public.project_documents(project_id, project_vendor_id);
+
+commit;

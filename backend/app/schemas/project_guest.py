@@ -37,6 +37,12 @@ class ProjectGuestUpdate(BaseModel):
     rsvp_note: str | None = Field(default=None, max_length=1000)
 
 
+class GuestMatch(BaseModel):
+    id: UUID
+    display_name: str
+    signals: list[str]
+
+
 class GuestFunctionStatus(BaseModel):
     id: UUID
     name: str

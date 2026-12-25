@@ -10,6 +10,10 @@ from app.models.budget import ProjectBudgetItem
 from app.models.customer_account import AccountEntitlement
 from app.models.project import Project
 from app.models.vendor import Vendor
+from app.models.vendor_catalog import VendorEnquiry
+from app.models.vendor_portal import VendorBooking
+from app.models.task import Task
+from app.models.document import ProjectDocument
 from app.schemas.vendor import (
     VENDOR_CATEGORIES,
     VENDOR_STATUSES,
@@ -196,6 +200,7 @@ def serialize_vendor(db: Session, vendor: Vendor, *, include_budget_items: bool 
     return VendorRead(
         id=vendor.id,
         project_id=vendor.project_id,
+        supplier_identity_id=vendor.supplier_identity_id,
         provider_user_id=vendor.provider_user_id,
         name=vendor.name,
         category=vendor.category,
@@ -292,6 +297,12 @@ def update_project_vendor(db: Session, vendor: Vendor, payload: VendorUpdate) ->
 
 
 def assert_vendor_can_be_deleted(db: Session, vendor: Vendor) -> None:
+    if db.query(Task).filter_by(project_id=vendor.project_id, project_vendor_id=vendor.id).first() or db.query(ProjectDocument).filter_by(project_id=vendor.project_id, project_vendor_id=vendor.id).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This supplier has linked tasks or documents and cannot be deleted")
+    linked_quotes = db.query(VendorEnquiry).filter_by(project_id=vendor.project_id, project_vendor_id=vendor.id).first()
+    linked_bookings = db.query(VendorBooking).filter_by(project_id=vendor.project_id, project_vendor_id=vendor.id).first()
+    if linked_quotes or linked_bookings:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This supplier has quotation or booking history and cannot be deleted")
     linked_count = db.query(ProjectBudgetItem).filter(ProjectBudgetItem.project_id == vendor.project_id, ProjectBudgetItem.vendor_id == vendor.id).count()
     if linked_count:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Remove or reassign linked budget items before deleting this vendor")
