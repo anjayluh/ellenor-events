@@ -8,6 +8,7 @@ import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { FunctionScopeSelect, initialFunctionScope, scopeQuery, useFunctionOptions } from "./FunctionScopeSelect";
 import { StateBlock } from "./StateBlock";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 
 type TimelineForm = {
   function_id: string;
@@ -136,6 +137,8 @@ export function TimelineClientPage() {
   const functionOptions = useFunctionOptions(project?.id);
   const [items, setItems] = useState<TimelineItem[]>([]);
   const [summary, setSummary] = useState<TimelineSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [taskSummary, setTaskSummary] = useState<TaskSummary | null>(null);
   const [assignees, setAssignees] = useState<TimelineAssignee[]>([]);
   const [filters, setFilters] = useState<TimelineFilters>(() => ({ ...emptyFilters, function_id: initialFunctionScope() }));
@@ -159,6 +162,8 @@ export function TimelineClientPage() {
     ]);
     setItems(nextItems);
     setSummary(nextSummary);
+    setLoadedProjectId(activeProject.id);
+    setLoadFailed(false);
     setAssignees(nextAssignees);
     setTaskSummary(nextTaskSummary);
   }, []);
@@ -172,6 +177,7 @@ export function TimelineClientPage() {
       return;
     }
     void loadTimeline(project, filters).catch((error) => {
+      setLoadFailed(true);
       setItems([]);
       setSummary(null);
       setTaskSummary(null);
@@ -249,6 +255,7 @@ export function TimelineClientPage() {
 
   if (state !== "ready") return <EventWorkspaceGuard state={state} message={message} projects={projects} onSelect={selectProject} onCreated={() => void reload()} />;
   if (!project) return <StateBlock title="Choose an event" message="Open an event to manage its timeline." />;
+  if (!summary || loadedProjectId !== project.id) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><WorkspaceDataState failed={loadFailed} /></>;
 
   return (
     <>

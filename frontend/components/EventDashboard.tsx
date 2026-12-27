@@ -7,6 +7,7 @@ import { apiGet, apiPatch, apiPost } from "../lib/api";
 import { formatDate } from "../lib/customer-display";
 import { formatFunctionTime, type EventFunction } from "../lib/event-functions";
 import type { BudgetItemSummary, CommunicationSummary, DocumentSummary, Meeting, MeetingSummary, Project, ProjectRole, TimelineSummary } from "../lib/types";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 
 const EVENT_ADMIN_ROLES: ProjectRole[] = ["OWNER", "PARTNER", "COMMITTEE_CHAIR"];
 const EVENT_ARCHIVE_ROLES: ProjectRole[] = ["OWNER", "PARTNER"];
@@ -87,6 +88,7 @@ function hasPermission(role: ProjectRole, permissions: string[], allowedRoles: P
 export function EventDashboard({ project }: { project: Project }) {
   const [currentProject, setCurrentProject] = useState(project);
   const [overviewData, setOverviewData] = useState<EventOverviewData>(emptyOverviewData);
+  const [overviewProjectId, setOverviewProjectId] = useState<string | null>(null);
   const [title, setTitle] = useState(project.title);
   const [eventDate, setEventDate] = useState(project.event_date ?? "");
   const [message, setMessage] = useState("Event owners and leads can keep the core event details up to date.");
@@ -127,6 +129,7 @@ export function EventDashboard({ project }: { project: Project }) {
       ]);
       if (isMounted) {
         setOverviewData({ budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors, functions });
+        setOverviewProjectId(projectId);
       }
     }
     void loadOverview();
@@ -219,6 +222,8 @@ export function EventDashboard({ project }: { project: Project }) {
       setProcessing(null);
     }
   }
+
+  if (overviewProjectId !== currentProject.id) return <WorkspaceDataState />;
 
   return (
     <>

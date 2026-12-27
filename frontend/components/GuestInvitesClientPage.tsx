@@ -8,6 +8,7 @@ import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 
 type ProjectGuest = {
   id: string;
@@ -93,6 +94,8 @@ export function GuestInvitesClientPage() {
   const { projects, project, state, message, selectProject, reload } = useActiveProject();
   const [guests, setGuests] = useState<ProjectGuest[]>([]);
   const [summary, setSummary] = useState<GuestSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [form, setForm] = useState<GuestForm>(emptyForm);
   const [filters, setFilters] = useState<GuestFilters>(emptyFilters);
   const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
@@ -107,6 +110,8 @@ export function GuestInvitesClientPage() {
     ]);
     setGuests(nextGuests);
     setSummary(nextSummary);
+    setLoadedProjectId(activeProject.id);
+    setLoadFailed(false);
   }, []);
 
   useEffect(() => {
@@ -116,6 +121,8 @@ export function GuestInvitesClientPage() {
       return;
     }
     void loadGuests(project, filters).catch(() => {
+      setLoadFailed(true);
+      setSummary(null);
       setGuests([]);
       setNotice("Guests could not be loaded for this event.");
     });
@@ -253,6 +260,8 @@ export function GuestInvitesClientPage() {
   }
 
   if (state !== "ready") return <EventWorkspaceGuard state={state} message={message} projects={projects} onSelect={selectProject} onCreated={() => void reload()} />;
+  if (project && !canManage(project)) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><StateBlock title="Guest management is restricted" message="Your event role does not include guest management access." /></>;
+  if (project && (!summary || loadedProjectId !== project.id)) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><WorkspaceDataState failed={loadFailed} /></>;
 
   return (
     <>

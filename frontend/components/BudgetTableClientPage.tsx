@@ -8,6 +8,7 @@ import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { FunctionScopeSelect, initialFunctionScope, scopeQuery, useFunctionOptions } from "./FunctionScopeSelect";
 import { StateBlock } from "./StateBlock";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 
 type BudgetStatus = "PLANNED" | "QUOTED" | "COMMITTED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED";
 type BudgetForm = {
@@ -162,6 +163,8 @@ export function BudgetTableClientPage() {
   const functionOptions = useFunctionOptions(project?.id);
   const [items, setItems] = useState<ProjectBudgetItem[]>([]);
   const [summary, setSummary] = useState<BudgetItemSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [vendors, setVendors] = useState<ProjectVendorOption[]>([]);
   const [categories, setCategories] = useState<ProjectBudgetCategory[]>([]);
   const [form, setForm] = useState<BudgetForm>(() => ({ ...emptyForm, function_id: initialFunctionScope() }));
@@ -187,6 +190,8 @@ export function BudgetTableClientPage() {
     ]);
     setItems(nextItems);
     setSummary(nextSummary);
+    setLoadedProjectId(activeProject.id);
+    setLoadFailed(false);
     setVendors(nextVendors);
     setCategories(nextCategories);
   }, []);
@@ -200,6 +205,7 @@ export function BudgetTableClientPage() {
       return;
     }
     void loadBudget(project, filters).catch((error) => {
+      setLoadFailed(true);
       setItems([]);
       setSummary(null);
       setNotice(normalizeApiMessage(error));
@@ -316,16 +322,17 @@ export function BudgetTableClientPage() {
 
   if (state !== "ready") return <EventWorkspaceGuard state={state} message={message} projects={projects} onSelect={selectProject} onCreated={() => void reload()} />;
   if (!project) return <StateBlock title="Choose an event" message="Open an event to manage its budget." />;
+  if (!summary || loadedProjectId !== project.id) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><WorkspaceDataState failed={loadFailed} /></>;
 
   return (
     <>
       <EventScopedHeader projects={projects} project={project} onSelect={selectProject} />
       {filters.function_id ? <p className="badge softBadge">Showing {functionOptions.find((item) => item.id === filters.function_id)?.name ?? "selected function"}</p> : null}
       <section className="grid fourColumns">
-        <article className="metric"><span>Planned</span><strong>{formatMoney(summary?.total_planned ?? 0, summary?.currency)}</strong><p>{summary?.total_items ?? 0} budget item{summary?.total_items === 1 ? "" : "s"}</p></article>
-        <article className="metric"><span>Committed</span><strong>{formatMoney(summary?.total_committed ?? 0, summary?.currency)}</strong><p>{committedProgress}% of planned budget committed</p></article>
-        <article className="metric"><span>Paid</span><strong>{formatMoney(summary?.total_paid ?? 0, summary?.currency)}</strong><p>{paidProgress}% of committed costs cleared</p></article>
-        <article className="metric"><span>Outstanding</span><strong>{formatMoney(summary?.total_outstanding ?? 0, summary?.currency)}</strong><p>{summary?.overdue_items ?? 0} overdue · {summary?.upcoming_payments_count ?? 0} upcoming</p></article>
+        <article className="metric"><span>Planned</span><strong className="metricMoney">{formatMoney(summary?.total_planned ?? 0, summary?.currency)}</strong><p>{summary?.total_items ?? 0} budget item{summary?.total_items === 1 ? "" : "s"}</p></article>
+        <article className="metric"><span>Committed</span><strong className="metricMoney">{formatMoney(summary?.total_committed ?? 0, summary?.currency)}</strong><p>{committedProgress}% of planned budget committed</p></article>
+        <article className="metric"><span>Paid</span><strong className="metricMoney">{formatMoney(summary?.total_paid ?? 0, summary?.currency)}</strong><p>{paidProgress}% of committed costs cleared</p></article>
+        <article className="metric"><span>Outstanding</span><strong className="metricMoney">{formatMoney(summary?.total_outstanding ?? 0, summary?.currency)}</strong><p>{summary?.overdue_items ?? 0} overdue · {summary?.upcoming_payments_count ?? 0} upcoming</p></article>
       </section>
 
       <section className="grid twoColumns">
@@ -391,8 +398,8 @@ export function BudgetTableClientPage() {
 
       <section className="grid twoColumns">
         <article className="panel actionPanel">
-          <p className="eyebrow">Budget item</p>
-          <h2>{editingId ? "Edit budget item" : "Add budget item"}</h2>
+          <details className="workspaceDisclosure" open={editingId ? true : undefined}>
+          <summary>{editingId ? "Edit budget item" : "Add budget item"} <span>Record a cost or payment</span></summary>
           {canManage ? (
             <form className="stack" onSubmit={saveItem}>
               <label className="formField">Item name<input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Reception catering" aria-invalid={Boolean(nameError)} />{nameError ? <span className="errorText">{nameError}</span> : <span className="helperText">Required. Use a name your planning team will recognize.</span>}</label>
@@ -424,6 +431,7 @@ export function BudgetTableClientPage() {
             </form>
           ) : <p>You can view this budget, but editing is not enabled for your event role.</p>}
           <p>{notice}</p>
+          </details>
         </article>
       </section>
 

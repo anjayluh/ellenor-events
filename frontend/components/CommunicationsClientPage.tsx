@@ -6,6 +6,7 @@ import type { Communication, CommunicationAudience, CommunicationPriority, Commu
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 
 type Member = { id: string; user_id: string; role: ProjectRole; user_name?: string | null; user_email?: string | null; permissions?: string[] };
 type CommunicationFilters = { search: string; type: string; priority: string; author_user_id: string; status: "ACTIVE" | "ARCHIVED" | "ALL"; read: "" | "READ" | "UNREAD" };
@@ -65,6 +66,8 @@ export function CommunicationsClientPage() {
   const { projects, project, state, message, selectProject, reload } = useActiveProject();
   const [communications, setCommunications] = useState<Communication[]>([]);
   const [summary, setSummary] = useState<CommunicationSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [filters, setFilters] = useState<CommunicationFilters>(emptyFilters);
   const [form, setForm] = useState<CommunicationForm>(emptyForm);
@@ -80,6 +83,8 @@ export function CommunicationsClientPage() {
     ]);
     setCommunications(nextCommunications);
     setSummary(nextSummary);
+    setLoadedProjectId(activeProject.id);
+    setLoadFailed(false);
     setMembers(nextMembers);
   }, []);
 
@@ -91,6 +96,7 @@ export function CommunicationsClientPage() {
       return;
     }
     void load(project, filters).catch((error) => {
+      setLoadFailed(true);
       setCommunications([]);
       setSummary(null);
       setNotice(normalizeError(error));
@@ -164,6 +170,7 @@ export function CommunicationsClientPage() {
 
   if (state !== "ready") return <EventWorkspaceGuard state={state} message={message} projects={projects} onSelect={selectProject} onCreated={() => void reload()} />;
   if (!project) return <StateBlock title="Choose an event" message="Open an event to view its communications." />;
+  if (!summary || loadedProjectId !== project.id) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><WorkspaceDataState failed={loadFailed} /></>;
 
   return (
     <>

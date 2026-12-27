@@ -7,6 +7,7 @@ import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 import { SupplierFunctions } from "./SupplierFunctions";
 import { SupplierDirectoryPicker } from "./SupplierDirectoryPicker";
 import { AccountSupplierDirectory } from "./AccountSupplierDirectory";
@@ -222,6 +223,8 @@ export function VendorsClientPage() {
   const { projects, project, state, message, selectProject, reload } = useActiveProject();
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [summary, setSummary] = useState<VendorSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [form, setForm] = useState<VendorForm>(emptyForm);
   const [editForm, setEditForm] = useState<VendorForm>(emptyForm);
   const [filters, setFilters] = useState<VendorFilters>(emptyFilters);
@@ -238,6 +241,8 @@ export function VendorsClientPage() {
     ]);
     setVendors(nextVendors);
     setSummary(nextSummary);
+    setLoadedProjectId(activeProject.id);
+    setLoadFailed(false);
   }, []);
 
   useEffect(() => {
@@ -247,6 +252,7 @@ export function VendorsClientPage() {
       return;
     }
     void loadVendors(project, filters).catch((error) => {
+      setLoadFailed(true);
       setVendors([]);
       setSummary(null);
       setNotice(normalizeApiMessage(error));
@@ -354,6 +360,7 @@ export function VendorsClientPage() {
   }
 
   if (state !== "ready") return <EventWorkspaceGuard state={state} message={message} projects={projects} onSelect={selectProject} onCreated={() => void reload()} />;
+  if (project && (!summary || loadedProjectId !== project.id)) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><WorkspaceDataState failed={loadFailed} /></>;
 
   return (
     <>
@@ -362,12 +369,13 @@ export function VendorsClientPage() {
         <article className="metric"><span>Total vendors</span><strong>{summary?.total ?? 0}</strong><p>{usageText(summary?.vendor_usage)} vendors</p></article>
         <article className="metric"><span>Confirmed</span><strong>{summary?.confirmed ?? 0}</strong><p>{summary?.needs_attention ?? 0} still need a decision</p></article>
         <article className="metric"><span>Booked / ready</span><strong>{summary?.booked ?? 0}</strong><p>Booked, confirmed, or completed</p></article>
-        <article className="metric"><span>Outstanding</span><strong>{formatMoney(summary?.outstanding_balance ?? 0)}</strong><p>{summary?.with_outstanding_balance ?? 0} vendor{summary?.with_outstanding_balance === 1 ? "" : "s"} with balances</p></article>
+        <article className="metric"><span>Outstanding</span><strong className="metricMoney">{formatMoney(summary?.outstanding_balance ?? 0)}</strong><p>{summary?.with_outstanding_balance ?? 0} vendor{summary?.with_outstanding_balance === 1 ? "" : "s"} with balances</p></article>
       </section>
 
-      <section className="grid twoColumns">
+      <section className="grid twoColumns workspaceTools">
         <article className="panel actionPanel supplierEntry">
-          <h2>Add a supplier</h2>
+          <details className="workspaceDisclosure">
+          <summary>Add a supplier <span>Open supplier options</span></summary>
           {canManage ? (
             <>
               {project ? <SupplierDirectoryPicker key={project.id} projectId={project.id} onSaved={async () => { setFilters(emptyFilters); await loadVendors(project, emptyFilters); }} /> : null}
@@ -417,6 +425,7 @@ export function VendorsClientPage() {
             </>
           ) : <p>You can view vendors for this event, but vendor management is limited to event owners and authorized coordinators.</p>}
           <p>{notice}</p>
+          </details>
         </article>
 
         <article className="panel resourceCard">

@@ -8,6 +8,7 @@ import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader, EventWorkspaceGuard } from "./EventWorkspaceGuard";
 import { FunctionScopeSelect, initialFunctionScope, scopeQuery, useFunctionOptions } from "./FunctionScopeSelect";
 import { StateBlock } from "./StateBlock";
+import { WorkspaceDataState } from "./WorkspaceDataState";
 
 type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 type TaskPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
@@ -138,6 +139,8 @@ export function TasksClientPage() {
   const functionOptions = useFunctionOptions(project?.id);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [summary, setSummary] = useState<TaskSummary | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
   const [form, setForm] = useState<TaskForm>(() => ({ ...emptyForm, function_id: initialFunctionScope() }));
   const [editForm, setEditForm] = useState<TaskForm>(emptyForm);
@@ -160,12 +163,15 @@ export function TasksClientPage() {
     ]);
     setTasks(nextTasks);
     setSummary(nextSummary);
+    setLoadedProjectId(activeProject.id);
+    setLoadFailed(false);
     setAssignees(nextAssignees);
   }, []);
 
   useEffect(() => {
     if (!project) return;
     void loadTasks(project, filters).catch((error) => {
+      setLoadFailed(true);
       setTasks([]);
       setSummary(null);
       setNotice(normalizeApiMessage(error));
@@ -243,6 +249,7 @@ export function TasksClientPage() {
 
   const completedWidth = `${summary?.completion_percentage ?? 0}%`;
   if (state !== "ready") return <EventWorkspaceGuard state={state} message={message} projects={projects} onSelect={selectProject} onCreated={() => void reload()} />;
+  if (project && (!summary || loadedProjectId !== project.id)) return <><EventScopedHeader projects={projects} project={project} onSelect={selectProject} /><WorkspaceDataState failed={loadFailed} /></>;
 
   return (
     <>

@@ -968,3 +968,57 @@ form > .primaryButton, form > .secondaryButton { justify-self: start; }
   .planningJourneySteps li { grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); column-gap: 16px; }
   .planningJourneySteps .planningIllustration { grid-row: span 3; }
 }
+
+.metric {
+  container-type: inline-size;
+  min-width: 0;
+}
+.metric strong {
+  font-size: clamp(1.55rem, 15cqw, 2rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.metric .metricMoney {
+  font-size: clamp(1rem, 8.5cqw, 1.85rem);
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.workspaceDataState {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.workspaceDataState h2, .workspaceDataState p { margin: 0; }
+.workspaceDataState p { color: var(--muted); }
+.loadingIndicator {
+  animation: workspace-spin 1s linear infinite;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  border-top-color: var(--purple);
+  height: 24px;
+  width: 24px;
+}
+@keyframes workspace-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .loadingIndicator { animation: none; }
+}
+.workspaceTools { align-items: start; }
+.workspaceDisclosure > summary {
+  color: var(--purple);
+  cursor: pointer;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.55rem;
+  font-weight: 600;
+}
+.workspaceDisclosure > summary span {
+  color: var(--muted);
+  display: block;
+  font-size: .9rem;
+  font-weight: 400;
+  line-height: 1.5;
+  font-family: inherit;
+  margin: 6px 0 12px;
+}
+.workspaceDisclosure[open] > summary { margin-bottom: 20px; }
+.workspaceDisclosure > summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 4px; }
