@@ -16,7 +16,7 @@ export function PortalShell({ children }: Readonly<{ children: React.ReactNode }
         } />
         <main className="main">{children}</main>
       </div>
-      <footer className="siteFooter"><div><strong>Ellenor Events</strong><span>Elegant. Timeless. Intentional.</span></div><nav aria-label="Footer navigation"><Link href="/about">About</Link><Link href="/services">Services</Link><Link href="/vendor-marketplace">Marketplace</Link><Link href="/contact">Contact</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><span className="siteFooterCopyright">© Ellenor Events · Uganda</span></footer>
+      <footer className="siteFooter"><div><strong>Ellenor Events</strong><span>Elegant. Timeless. Intentional.</span></div><nav aria-label="Footer navigation"><Link href="/about">About</Link><Link href="/services">Services</Link><Link href="/vendor-marketplace">Vendors</Link><Link href="/contact">Contact</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></nav><span className="siteFooterCopyright">© Ellenor Events · Uganda</span></footer>
     </div>
   );
 }

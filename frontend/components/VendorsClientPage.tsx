@@ -460,7 +460,7 @@ export function VendorsClientPage() {
               <article className="panel resourceCard inlineDisclosure">
                 <p className="eyebrow">Vendor detail</p>
                 <h2>{vendorDetails[expandedVendorId].name}</h2>
-                {vendorDetails[expandedVendorId].provider_user_id ? <Link href={`/vendor-marketplace/${vendorDetails[expandedVendorId].provider_user_id}`}>Open marketplace profile</Link> : <p className="helperText">Private supplier record · no marketplace account linked</p>}
+                {vendorDetails[expandedVendorId].provider_user_id ? <Link href={`/vendor-marketplace/${vendorDetails[expandedVendorId].provider_user_id}`}>Open vendor profile</Link> : <p className="helperText">Private supplier record · no provider account linked</p>}
                 {canManage && project && !vendorDetails[expandedVendorId].provider_user_id ? <SupplierClaimInvite key={expandedVendorId} projectId={project.id} vendorId={expandedVendorId} defaultEmail={vendorDetails[expandedVendorId].email} /> : null}
                 <p>{vendorDetails[expandedVendorId].service_description ?? "Service description has not been added yet."}</p>
                 {project ? <SupplierFunctions key={expandedVendorId} projectId={project.id} vendorId={expandedVendorId} canEdit={canManage} /> : null}

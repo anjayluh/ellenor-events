@@ -75,7 +75,7 @@ export function AuthNav({ brand }: { brand: ReactNode }) {
               <Link href="/#events" onClick={closeMenu}>My Events</Link>
               {billingEnabled === true ? <Link href="/packages" onClick={closeMenu}>Packages</Link> : null}
               {billingEnabled === true ? <Link href="/billing" onClick={closeMenu}>Billing</Link> : null}
-              {user.account_type === "SERVICE_PROVIDER" ? <Link href="/vendor-portal" onClick={closeMenu}>Provider dashboard</Link> : <Link href="/vendor-marketplace" onClick={closeMenu}>Marketplace</Link>}
+              {user.account_type === "SERVICE_PROVIDER" ? <Link href="/vendor-portal" onClick={closeMenu}>Provider dashboard</Link> : <Link href="/vendor-marketplace" onClick={closeMenu}>Vendors</Link>}
               <Link href="/account" aria-current={current("/account")} onClick={closeMenu}>Account</Link>
               {isAdmin ? <Link href="/admin" onClick={closeMenu}>Team area</Link> : null}
               <button className="navButton" type="button" onClick={() => {
@@ -86,7 +86,7 @@ export function AuthNav({ brand }: { brand: ReactNode }) {
             </> : <>
               <Link href="/" aria-current={current("/")} onClick={closeMenu}>Home</Link>
               <Link href="/services" aria-current={current("/services")} onClick={closeMenu}>Services</Link>
-              <Link href="/vendor-marketplace" aria-current={current("/vendor-marketplace")} onClick={closeMenu}>Marketplace</Link>
+              <Link href="/vendor-marketplace" aria-current={current("/vendor-marketplace")} onClick={closeMenu}>Vendors</Link>
               {billingEnabled === true ? <Link href="/packages" aria-current={current("/packages")} onClick={closeMenu}>Packages</Link> : null}
               <Link href="/about" aria-current={current("/about")} onClick={closeMenu}>About</Link>
               <Link href="/register" aria-current={current("/register")} onClick={closeMenu}>Create account</Link>

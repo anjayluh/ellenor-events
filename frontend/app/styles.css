@@ -679,8 +679,11 @@ body::before {
   box-shadow: var(--shadow-2);
   color: var(--ink);
 }
-.hero h1 { font-weight: 600; }
+.hero h1 { color: var(--ink); font-weight: 600; }
 .hero p { color: var(--muted); }
+.hero p:not(.eyebrow) { color: var(--muted); }
+.eventMetric { container-type: inline-size; }
+.eventMetric .metricMoney { font-size: clamp(1.1rem, 10cqw, 2.35rem); overflow-wrap: normal; }
 .hero .eyebrow { color: var(--purple) !important; }
 .hero .secondaryButton { border-color: var(--border); color: var(--purple); }
 .hero .secondaryButton:hover { background: var(--surface-variant); }
@@ -893,4 +896,75 @@ ul.weddingDetails { list-style: none; }
     appearance: auto;
     background-image: none;
   }
+}
+
+.sectionHeading { display: grid; gap: .35rem; }
+.sectionHeading :is(h2, p) { margin: 0; }
+.planningJourney { border-top: 1px solid var(--border); display: grid; gap: 24px; padding: clamp(32px, 5vw, 72px) 0; }
+.planningJourney .sectionHeading h2 { font-size: clamp(1.8rem, 3vw, 2.8rem); }
+.planningJourneySteps { display: grid; gap: clamp(16px, 2.5vw, 34px); grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.planningJourneySteps li { border-top: 1px solid var(--border); display: grid; align-content: start; gap: 8px; min-width: 0; padding-top: 14px; }
+.planningIllustration { background: #f0e8f1; border-radius: 12px; height: auto; max-height: 160px; width: 100%; }
+.journeyNumber { color: var(--purple); font-size: .75rem; font-weight: 800; letter-spacing: .06em; margin-top: 8px; }
+.planningJourneySteps :is(h3, p) { margin: 0; }
+.planningJourneySteps p { color: var(--muted); }
+.planningJourney > .primaryButton { justify-self: start; }
+
+.directoryIntro { display: grid; gap: .55rem; max-width: 70ch; }
+.directoryIntro :is(h1, p) { margin: 0; }
+.directoryIntro h1 { color: var(--purple); font-size: clamp(2rem, 3.5vw, 3.6rem); line-height: 1.12; }
+.directoryIntro > p:last-child { color: var(--muted); }
+.directoryFilters { align-items: end; border-block: 1px solid var(--border); display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(150px, .4fr); padding: 18px 0; }
+.searchControl { display: block; position: relative; }
+.searchControl svg { color: var(--purple); left: 13px; pointer-events: none; position: absolute; top: 50%; transform: translateY(-50%); }
+.formField .searchControl input { padding-inline-start: 40px; }
+.vendorDirectoryGrid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.vendorDirectoryCard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.vendorCardVisual { aspect-ratio: 16 / 10; background: #eae2ef; display: block; overflow: hidden; position: relative; }
+.vendorCardVisual img, .vendorProfileCover img, .galleryTileImage img { object-fit: cover; }
+.providerImageFrame { overflow: hidden; position: relative; }
+.providerImageFrame img { object-fit: cover; }
+.providerImageSmall { background: var(--surface-variant); object-fit: scale-down !important; }
+.unavailableImage { align-items: center; background: #eae2ef; color: var(--purple); display: flex; flex-direction: column; gap: 8px; inset: 0; justify-content: center; position: absolute; font-size: .85rem; }
+.galleryTile:disabled { cursor: default; }
+.vendorImageFallback { align-items: center; color: var(--purple); display: flex; flex-direction: column; gap: 8px; height: 100%; justify-content: center; }
+.vendorCardContent { align-items: flex-start; display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 18px; }
+.vendorCardContent :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
+.vendorCardContent h2 { font-size: 1.45rem; line-height: 1.2; }
+.vendorLocation { color: var(--purple); font-size: .9rem; font-weight: 650; }
+.vendorCardBio { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.vendorCardAction { margin-top: auto; }
+.vendorProfileIntro { align-items: center; display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.vendorProfileCopy { display: grid; gap: 10px; }
+.vendorProfileCopy :is(h1, p) { margin: 0; }
+.vendorProfileCover { aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; position: relative; }
+.vendorProfileIntro .profileStats span { background: var(--card); border-color: var(--border); color: var(--muted); }
+.vendorProfileIntro .profileStats strong { color: var(--purple); }
+.vendorContactSection { align-items: start; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.vendorContactIntro { border-top: 1px solid var(--border); padding-top: 20px; }
+.providerGallery { display: grid; gap: 16px; }
+.providerGalleryGrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.galleryTile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--ink); cursor: pointer; display: grid; gap: 8px; min-width: 0; overflow: hidden; padding: 0 0 10px; text-align: start; }
+.galleryTile > span:last-child { padding-inline: 10px; }
+.galleryTileImage { aspect-ratio: 4 / 3; display: block; position: relative; }
+.providerLightbox { background: var(--card); border: 1px solid var(--border); border-radius: 14px; color: var(--ink); max-height: 92dvh; max-width: min(900px, 94vw); padding: 16px; width: 100%; }
+.providerLightbox::backdrop { background: rgba(28, 20, 34, .72); }
+.lightboxContent { display: grid; gap: 12px; }
+.lightboxImage { height: min(62dvh, 600px); position: relative; width: 100%; }
+.lightboxImage img { object-fit: contain; }
+.lightboxToolbar, .lightboxControls { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.lightboxToolbar { justify-content: space-between; }
+.galleryTile:focus-visible, .vendorCardVisual:focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
+form > .primaryButton, form > .secondaryButton { justify-self: start; }
+@media (max-width: 700px) {
+  .planningJourneySteps, .directoryFilters { grid-template-columns: 1fr; }
+  .planningIllustration { max-height: 145px; }
+  .vendorCardAction { width: 100%; }
+}
+@media (min-width: 768px) and (max-width: 1050px) {
+  .weddingHero { grid-template-columns: 1fr; min-height: auto; padding: clamp(24px, 5vw, 56px) 0; }
+  .weddingHeroArt { max-width: 340px; }
+  .planningJourneySteps { grid-template-columns: 1fr; }
+  .planningJourneySteps li { grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); column-gap: 16px; }
+  .planningJourneySteps .planningIllustration { grid-row: span 3; }
 }

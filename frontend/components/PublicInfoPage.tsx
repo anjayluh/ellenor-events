@@ -39,7 +39,7 @@ const content: Record<string, { eyebrow: string; title: string; intro: string; s
     intro: "If you need help with an existing account, contact Ellenor Events and include the email you use to sign in.",
     sections: [
       { eyebrow: "Getting started", title: "Do I need a package to explore Ellenor?", body: "Ellenor is currently available in Early Access. You can create an account and begin exploring your event workspace without entering payment details." },
-      { eyebrow: "Privacy", title: "Who can see my event?", body: "Your event data is available to your account and the people you invite with the relevant event permissions. Public visitors can only see information intentionally published in the provider marketplace." },
+      { eyebrow: "Privacy", title: "Who can see my event?", body: "Your event data is available to your account and the people you invite with the relevant event permissions. Public visitors can only see information providers choose to publish." },
       { eyebrow: "Providers", title: "Can I contact a provider before creating an event?", body: "You can browse public provider profiles. Create or sign in to an account and select an event before sending a private enquiry or meeting request." }
     ]
   },
@@ -49,7 +49,7 @@ const content: Record<string, { eyebrow: string; title: string; intro: string; s
     intro: "These plain-language notes describe the intended use of the current Early Access product. They do not replace formal legal terms where those are required.",
     sections: [
       { eyebrow: "Your information", title: "Keep your account details accurate.", body: "Use an email address you control and do not share your password. Keep guest and event information appropriate for the people who need to see it." },
-      { eyebrow: "Provider listings", title: "Review providers thoughtfully.", body: "Marketplace profiles and sample work should be treated as information for discovery. Confirm availability, terms and pricing directly with a provider before making commitments." },
+      { eyebrow: "Provider listings", title: "Review providers thoughtfully.", body: "Vendor profiles and sample work are for discovery. Confirm availability, terms and pricing directly with a provider before making commitments." },
       { eyebrow: "Early Access", title: "The product is still growing.", body: "Features may evolve during Early Access. We will not describe a payment, email or external delivery as complete unless the relevant provider confirms it." }
     ]
   },
@@ -59,7 +59,7 @@ const content: Record<string, { eyebrow: string; title: string; intro: string; s
     intro: "Ellenor Events uses account, event and provider information to operate the product and show only the public information that has been intentionally published.",
     sections: [
       { eyebrow: "Private data", title: "Event details stay scoped to your workspace.", body: "Guests, budgets, documents, communications and membership data are protected by authenticated access and event permissions." },
-      { eyebrow: "Public data", title: "Providers choose what to publish.", body: "Published provider profiles, services, packages and portfolio images can be visible in the public marketplace. Private provider and customer records remain protected." },
+      { eyebrow: "Public data", title: "Providers choose what to publish.", body: "Published provider profiles, services, packages and portfolio images can be visible in the public vendor directory. Private provider and customer records remain protected." },
       { eyebrow: "Questions", title: "Ask us about your information.", body: "If you have a privacy question or need help with an account, email ellenoreventsug@gmail.com." }
     ]
   }

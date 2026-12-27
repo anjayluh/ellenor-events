@@ -7,6 +7,8 @@ import { apiGet, apiPost, apiPut } from "../lib/api";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventScopedHeader } from "./EventWorkspaceGuard";
 import { StateBlock } from "./StateBlock";
+import { ProviderGallery } from "./ProviderGallery";
+import { ProviderImage } from "./ProviderImage";
 
 type Media = { id: string; media_kind: string; media_url: string; alt_text: string; caption?: string | null; sort_order: number };
 type Service = { id: string; name: string; category: string; description?: string | null; price_amount: number; currency: string; price_unit: string; duration_minutes?: number | null; inclusions: string[]; exclusions: string[]; optional_extras: string[]; image_url?: string | null };
@@ -20,6 +22,7 @@ export function VendorProfilePage() {
   const params = useParams<{ vendorUserId: string }>();
   const { projects, project, selectProject } = useActiveProject();
   const [provider, setProvider] = useState<Provider | null>(null);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [subject, setSubject] = useState("Enquiry about your services");
   const [message, setMessage] = useState("Please share availability and a quotation for our event.");
@@ -31,7 +34,15 @@ export function VendorProfilePage() {
 
   useEffect(() => {
     if (!params.vendorUserId) return;
-    void apiGet<Provider>(`/vendors/marketplace/${params.vendorUserId}`).then(setProvider).catch((error) => setNotice(error instanceof Error ? error.message : "We could not open this provider profile."));
+    let active = true;
+    setLoading(true);
+    setProvider(null);
+    void apiGet<Provider>(`/vendors/marketplace/${params.vendorUserId}`).then((result) => {
+      if (active) setProvider(result);
+    }).catch((error: unknown) => {
+      if (active) setNotice(error instanceof Error ? error.message : "We could not open this provider profile.");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [params.vendorUserId]);
 
   async function sendEnquiry(event: FormEvent<HTMLFormElement>) {
@@ -84,36 +95,41 @@ export function VendorProfilePage() {
     }
   }
 
+  if (loading) return <StateBlock title="Loading vendor profile" message="Preparing the provider’s details." />;
   if (!provider) {
-    return <StateBlock title="Provider profile unavailable" message={notice || "We could not find this provider."} action={{ href: "/vendor-marketplace", label: "Back to marketplace" }} />;
+    return <StateBlock title="Vendor profile unavailable" message={notice || "We could not find this provider."} action={{ href: "/vendor-marketplace", label: "Back to vendors" }} />;
   }
 
   const cover = provider.media.find((item) => item.media_kind === "COVER") ?? provider.media[0];
 
   return (
     <section className="stack">
-      <div className="pageBackLink"><Link href="/vendor-marketplace">← Back to marketplace</Link></div>
+      <div className="pageBackLink"><Link href="/vendor-marketplace">← Back to vendors</Link></div>
       {projects.length ? <EventScopedHeader projects={projects} project={project} onSelect={selectProject} /> : null}
-      <article className="hero providerProfileHero" style={cover ? { backgroundImage: `linear-gradient(90deg, rgba(31, 28, 40, .88), rgba(31, 28, 40, .45)), url(${cover.media_url})` } : undefined}>
-        <p className="eyebrow">{provider.category}</p>
-        <h1>{provider.business_name}</h1>
-        <p>{provider.bio || "A service provider ready to help shape your event."}</p>
-        <p className="helperText">{provider.location || "Uganda"}{provider.contact_email ? ` · ${provider.contact_email}` : ""}</p>
-        <div className="profileStats"><span><strong>{provider.services.length}</strong> services</span><span><strong>{provider.packages.length}</strong> packages</span><span><strong>{provider.media.length + provider.portfolio.length}</strong> sample images</span></div>
+      <article className="vendorProfileIntro">
+        <div className="vendorProfileCopy">
+          <p className="eyebrow">{provider.category}</p>
+          <h1>{provider.business_name}</h1>
+          {provider.bio ? <p>{provider.bio}</p> : null}
+          {provider.location ? <p className="vendorLocation">{provider.location}</p> : null}
+          <div className="profileStats"><span><strong>{provider.services.length}</strong> services</span><span><strong>{provider.packages.length}</strong> packages</span></div>
+        </div>
+        {cover ? <div className="vendorProfileCover"><ProviderImage key={cover.media_url} src={cover.media_url} alt={cover.alt_text || provider.business_name} sizes="(max-width: 760px) 100vw, 40vw" /></div> : null}
       </article>
 
-      <section className="grid twoColumns">
-        <article className="panel actionPanel">
-          <p className="eyebrow">Explore</p>
-          <h2>Services and packages</h2>
-          <p>Review what this provider offers before starting a conversation.</p>
+      <section className="vendorContactSection">
+        <article className="vendorContactIntro">
+          <p className="eyebrow">Planning with this vendor</p>
+          <h2>Start a conversation</h2>
+          <p>Save this provider to your event or ask about availability and pricing.</p>
           <div className="buttonRow">
+            {!project ? <Link className="primaryButton" href="/login">Sign in to contact</Link> : null}
             {canShortlist && project ? shortlistedProject === project.id ? <Link className="secondaryButton" href={`/vendors?project=${project.id}`}>Open event suppliers</Link> : <button type="button" className="secondaryButton" disabled={processing} onClick={() => void shortlist()}>Save to event shortlist</button> : null}
-            <button className="primaryButton" type="button" disabled={!project || processing} onClick={() => void requestMeeting()}>Request a meeting</button>
+            {project ? <button className="secondaryButton" type="button" disabled={processing} onClick={() => void requestMeeting()}>Request a meeting</button> : null}
           </div>
-          {!project ? <p className="helperText">Select an event from the marketplace to contact this provider.</p> : null}
+          {!project ? <p className="helperText">Choose an event after signing in to send an enquiry.</p> : null}
         </article>
-        <article className="panel actionPanel">
+        {project ? <article className="panel actionPanel">
           <p className="eyebrow">Contact provider</p>
           <h2>Ask for a quotation</h2>
           <form className="stack" onSubmit={(event) => void sendEnquiry(event)}>
@@ -124,14 +140,17 @@ export function VendorProfilePage() {
             <button className="primaryButton" type="submit" disabled={!project || processing}>{processing ? "Sending..." : "Send enquiry"}</button>
           </form>
           {notice ? <p role="status">{notice}</p> : null}
-        </article>
+        </article> : null}
       </section>
 
-      {provider.services.length ? <section className="stack"><div><p className="eyebrow">Services</p><h2>What they offer</h2></div><div className="grid twoColumns">{provider.services.map((service) => <article className="panel resourceCard" key={service.id}>{service.image_url ? <div className="portfolioImage imagePreview" role="img" aria-label={service.name} style={{ backgroundImage: `url(${service.image_url})` }} /> : null}<p className="eyebrow">{service.category} · {service.price_unit}</p><h3>{service.name}</h3><p>{service.description}</p><strong>{money(service.price_amount, service.currency)}</strong>{service.duration_minutes ? <p className="helperText">{service.duration_minutes} minutes</p> : null}<DetailList label="Included" items={service.inclusions} /><DetailList label="Optional extras" items={service.optional_extras} /><DetailList label="Not included" items={service.exclusions} /></article>)}</div></section> : <article className="panel"><h2>Services coming soon</h2><p>This provider is preparing a detailed service catalogue.</p></article>}
+      {provider.services.length ? <section className="stack"><div><p className="eyebrow">Services</p><h2>What they offer</h2></div><div className="grid twoColumns">{provider.services.map((service) => <article className="panel resourceCard" key={service.id}>{service.image_url ? <div className="portfolioImage providerImageFrame"><ProviderImage src={service.image_url} alt={service.name} sizes="300px" /></div> : null}<p className="eyebrow">{service.category} · {service.price_unit}</p><h3>{service.name}</h3><p>{service.description}</p><strong>{money(service.price_amount, service.currency)}</strong>{service.duration_minutes ? <p className="helperText">{service.duration_minutes} minutes</p> : null}<DetailList label="Included" items={service.inclusions} /><DetailList label="Optional extras" items={service.optional_extras} /><DetailList label="Not included" items={service.exclusions} /></article>)}</div></section> : <article className="panel"><h2>Services coming soon</h2><p>This provider is preparing a detailed service catalogue.</p></article>}
 
-      {provider.packages.length ? <section className="stack"><div><p className="eyebrow">Packages</p><h2>Ways to work together</h2></div><div className="grid threeColumns">{provider.packages.map((item) => <article className="panel resourceCard" key={item.id}>{item.image_url ? <div className="portfolioImage imagePreview" role="img" aria-label={item.name} style={{ backgroundImage: `url(${item.image_url})` }} /> : null}{item.promotional_label ? <p className="eyebrow">{item.promotional_label}</p> : null}<h3>{item.name}</h3><p>{item.description}</p><strong>{money(item.price_amount, item.currency)} · {item.price_unit}</strong><DetailList label="Included" items={item.inclusions} /><DetailList label="Optional extras" items={item.optional_extras} /><DetailList label="Not included" items={item.exclusions} /></article>)}</div></section> : null}
+      {provider.packages.length ? <section className="stack"><div><p className="eyebrow">Packages</p><h2>Ways to work together</h2></div><div className="grid threeColumns">{provider.packages.map((item) => <article className="panel resourceCard" key={item.id}>{item.image_url ? <div className="portfolioImage providerImageFrame"><ProviderImage src={item.image_url} alt={item.name} sizes="300px" /></div> : null}{item.promotional_label ? <p className="eyebrow">{item.promotional_label}</p> : null}<h3>{item.name}</h3><p>{item.description}</p><strong>{money(item.price_amount, item.currency)} · {item.price_unit}</strong><DetailList label="Included" items={item.inclusions} /><DetailList label="Optional extras" items={item.optional_extras} /><DetailList label="Not included" items={item.exclusions} /></article>)}</div></section> : null}
 
-      {provider.media.length || provider.portfolio.length ? <section className="stack"><div><p className="eyebrow">Gallery</p><h2>Sample work</h2><p className="helperText">Demo portfolio imagery is labelled as sample work and is not a claim of verified customer work.</p></div><div className="portfolioGrid">{[...provider.media, ...provider.portfolio.map((item) => ({ id: item.id, media_kind: "PORTFOLIO", media_url: item.image_url, alt_text: item.title, caption: item.caption, sort_order: 0 }))].map((item) => <figure key={item.id}><div className="portfolioThumb imagePreview" role="img" aria-label={item.alt_text} style={{ backgroundImage: `url(${item.media_url})` }} /><figcaption>{item.caption || item.alt_text}</figcaption></figure>)}</div></section> : null}
+      <ProviderGallery images={[
+        ...provider.media.map((item) => ({ id: item.id, url: item.media_url, description: item.alt_text || provider.business_name, caption: item.caption })),
+        ...provider.portfolio.map((item) => ({ id: item.id, url: item.image_url, description: item.title, caption: item.caption }))
+      ].filter((item, index, items) => items.findIndex((candidate) => candidate.url === item.url) === index)} />
     </section>
   );
 }

@@ -22,7 +22,7 @@ const peopleLinks: SidebarLink[] = [
 ];
 
 const resourceLinks: SidebarLink[] = [
-  { href: "vendors", label: "Providers", icon: "users" },
+  { href: "vendors", label: "Vendors", icon: "users" },
   { href: "budget", label: "Budget", icon: "credit-card" },
   { href: "documents", label: "Documents", icon: "file" },
   { href: "reports", label: "Reports", icon: "file" }
@@ -35,7 +35,7 @@ function eventHref(projectId: string, href: string) {
 function canSee(link: SidebarLink, role: ProjectRole | undefined) {
   if (link.label === "Team access") return role === "OWNER" || role === "PARTNER" || role === "COMMITTEE_CHAIR";
   if (link.label === "Guests & RSVPs") return role !== "GUEST_VIEWER";
-  if (link.label === "Providers" || link.label === "Budget") return role !== "GUEST_VIEWER";
+  if (link.label === "Vendors" || link.label === "Budget") return role !== "GUEST_VIEWER";
   return true;
 }
 

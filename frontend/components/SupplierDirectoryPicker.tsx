@@ -50,7 +50,7 @@ export function SupplierDirectoryPicker({ projectId, onSaved }: { projectId: str
       </label>
       <div className="buttonRow">
         <button type="submit" className="secondaryButton" disabled={pending !== null}>{pending === "search" ? "Searching…" : queryError ? "Try search again" : "Search directory"}</button>
-        <Link href="/vendor-marketplace">Browse marketplace</Link>
+        <Link href="/vendor-marketplace">Browse vendors</Link>
       </div>
     </form>
     {queryError ? <p role="alert">The directory could not load. Try the same search again.</p> : null}
