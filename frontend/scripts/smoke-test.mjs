@@ -46,6 +46,13 @@ assert.match(authNav, /billingEnabled/, 'Authenticated navigation should know wh
 assert.match(authNav, /billingEnabled === true/, 'Packages and Billing links should render only after billing is confirmed enabled');
 
 const dashboard = readFileSync(join(root, 'components/CustomerDashboard.tsx'), 'utf8');
+assert.match(dashboard, /PlanningIllustration/, 'Landing should include the illustrated planning journey');
+const directory = readFileSync(join(root, 'components/VendorMarketplacePage.tsx'), 'utf8');
+assert.match(directory, /View profile/, 'Vendor cards should link to the full profile');
+assert.doesNotMatch(directory, />Gallery</, 'Vendor cards should not expand an inline gallery');
+const gallery = readFileSync(join(root, 'components/ProviderGallery.tsx'), 'utf8');
+assert.match(gallery, /showModal/, 'Provider galleries should open a full-size dialog');
+assert.match(gallery, /Previous/, 'Provider galleries should support navigation');
 assert.match(dashboard, /isEarlyAccess/, 'Customer dashboard should identify Early Access explicitly');
 assert.match(dashboard, /!isEarlyAccess/, 'Paid subscription content should be conditional during Early Access');
 assert.match(dashboard, /Your events/, 'Customer dashboard should prioritise event workspaces');

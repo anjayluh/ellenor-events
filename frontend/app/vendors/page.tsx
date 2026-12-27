@@ -5,9 +5,9 @@ export default function VendorsPage() {
   return (
     <PortalShell>
       <section className="hero compact">
-        <p className="eyebrow">Vendors</p>
-        <h1>Find and manage service providers for the selected event.</h1>
-        <p>Open an event workspace to view vendor details shared with your account.</p>
+        <p className="eyebrow">Event resources</p>
+        <h1>Event vendors</h1>
+        <p>Track suppliers, quotations, bookings and linked budget items.</p>
       </section>
       <VendorsClientPage />
     </PortalShell>

@@ -5,9 +5,9 @@ export default function CommunicationsPage() {
   return (
     <PortalShell>
       <section className="hero compact">
-        <p className="eyebrow">Communications</p>
-        <h1>Keep the planning team aligned.</h1>
-        <p>Share important decisions, reminders, and planning notes with the people helping your event come together.</p>
+        <p className="eyebrow">Event people</p>
+        <h1>Communications</h1>
+        <p>Share decisions, reminders and planning notes with your team.</p>
       </section>
       <CommunicationsClientPage />
     </PortalShell>

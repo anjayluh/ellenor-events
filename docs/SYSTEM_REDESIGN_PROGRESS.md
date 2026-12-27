@@ -2,6 +2,14 @@
 
 ## Current execution checkpoint
 
+### Visual and content refinement
+
+- Replaced expandable vendor-card galleries with profile-first cards and a keyboard-accessible, full-size gallery. Shared image handling now shows unavailable states and avoids enlarging low-resolution images. No fabricated provider photographs were added.
+- Standardised visible Vendors terminology, shortened event-page introductions and the event switcher, added illustrated Uganda-oriented planning steps to the landing page, and removed repetitive customer dashboard copy.
+- Fixed shared hero text contrast and tablet hero layout; adjusted budget metric wrapping and provider form language.
+- Local browser: inspected landing and vendor directory, profile and gallery (next/close), customer event overview and vendor workspace, and provider form. Checked desktop, 768px tablet and 390px mobile; the mobile event overview had no document overflow. No authorised admin fixture was available. Production was not changed or visually verified.
+- Scoped visual judgement (not a product-wide score): navigation terminology 5→9/10, gallery interaction 4→8/10, shared hero contrast 3→9/10, tablet landing layout 4→8/10. Evidence: the original mixed labels, inline gallery, white-on-light heading and cramped tablet hero were reproduced in the local browser. Authentic provider photography remains dependent on source images.
+
 ### Supplier entry and marketplace reliability
 
 - Final local checks: 252 backend tests passed; frontend lint, typecheck, smoke and production build passed. The rebuilt supplier form and task filters fit a 360px viewport without document overflow. The scoped diff check passed.

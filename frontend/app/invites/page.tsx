@@ -5,9 +5,9 @@ export default function InvitesPage() {
   return (
     <PortalShell>
       <section className="hero compact">
-        <p className="eyebrow">Invites</p>
-        <h1>Email-based onboarding for every event team.</h1>
-        <p>Manage guest invitations, committee access, and RSVP follow-up for the selected event.</p>
+        <p className="eyebrow">Event people</p>
+        <h1>Team access</h1>
+        <p>Invite your planning team and manage their event access.</p>
       </section>
       <InvitesClientPage />
     </PortalShell>

@@ -231,11 +231,11 @@ export function EventDashboard({ project }: { project: Project }) {
             <span>{currentProject.status === "archived" ? "Archived" : "Active planning"}</span>
             <span>{titleCase(role)}</span>
           </div>
-          <p>This is the central planning space for your event. Use it to open the right planning area, check what needs attention, and keep core event details current.</p>
+          <p>See your event’s progress and open the planning tools below.</p>
         </div>
         <div className="eventHeroActions">
           {canEditEvent ? <a className="secondaryButton" data-icon="✎" href="#event-details">Edit event</a> : null}
-          <Link className="primaryButton" data-icon="→" href={`/meetings?project=${currentProject.id}`}>Open planning tools</Link>
+          <Link className="primaryButton" data-icon="→" href={`/timeline?project=${currentProject.id}`}>View timeline</Link>
         </div>
       </section>
 
@@ -257,7 +257,7 @@ export function EventDashboard({ project }: { project: Project }) {
         </article>
         <article className="metric eventMetric">
           <span>Budget</span>
-          <strong>{budgetBalance == null ? "—" : formatMoney(budgetBalance)}</strong>
+          <strong className="metricMoney">{budgetBalance == null ? "—" : formatMoney(budgetBalance)}</strong>
           <p>{overviewData.budget ? `Planned ${formatMoney(overviewData.budget.total_planned)} · ${overviewData.budget.paid_percentage}% paid` : "Budget details depend on your access."}</p>
         </article>
       </section>

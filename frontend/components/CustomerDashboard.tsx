@@ -12,6 +12,7 @@ import type { AccountEntitlement, BillingOverview, CustomerAccountOverview, Cust
 import { EventCard } from "./EventCard";
 import { ProjectOnboardingForm } from "./ProjectOnboardingForm";
 import { StateBlock } from "./StateBlock";
+import { PlanningIllustration } from "./PlanningIllustration";
 
 type DashboardData = {
   accounts: CustomerAccountOverview[];
@@ -102,21 +103,14 @@ export function CustomerDashboard() {
           <Image className="weddingHeroArt" src="/assets/wedding-planning-illustration.svg" width={480} height={400} alt="Illustration of a Ugandan couple preparing for their wedding together" priority />
           <a className="weddingExplore" href="#how-it-works">Explore how it works <span aria-hidden="true">↓</span></a>
         </section>
-        <section className="weddingInfo" id="how-it-works">
-          <h2>How it works</h2>
-          <ol className="weddingDetails">
-            <li><h3>Create your event</h3><p>Set up a space for your wedding, introduction or reception.</p></li>
-            <li><h3>Organise the details</h3><p>Add guests, set a budget and turn decisions into a checklist.</p></li>
-            <li><h3>Plan together</h3><p>Invite your partner or committee and keep everyone working from the same plan.</p></li>
+        <section className="planningJourney" id="how-it-works">
+          <div className="sectionHeading"><p className="eyebrow">From first idea to celebration</p><h2>How planning comes together</h2></div>
+          <ol className="planningJourneySteps">
+            <li><PlanningIllustration kind="event" /><span className="journeyNumber">01 · Set the scene</span><h3>Create your event</h3><p>Start a space for your Kwanjula, church wedding or reception.</p></li>
+            <li><PlanningIllustration kind="people" /><span className="journeyNumber">02 · Bring people in</span><h3>Plan with your team</h3><p>Invite your partner or committee. Keep guests and RSVP responses together.</p></li>
+            <li><PlanningIllustration kind="details" /><span className="journeyNumber">03 · Keep track</span><h3>Bring the details together</h3><p>Manage vendors, the budget, checklist and programme in one event workspace.</p></li>
           </ol>
-        </section>
-        <section className="weddingInfo">
-          <h2>What’s included</h2>
-          <ul className="weddingDetails">
-            <li><h3>Guests, invitations and RSVPs</h3><p>Keep your guest list organised and see who’s coming.</p></li>
-            <li><h3>Checklist, timeline and budget</h3><p>Track what’s due, what’s scheduled and what you’re spending.</p></li>
-            <li><h3>Vendors and venues</h3><p>Explore local providers and keep your event’s bookings and contacts together.</p></li>
-          </ul>
+          <Link className="primaryButton" href="/register">Start planning</Link>
         </section>
       </>
     );
@@ -174,9 +168,8 @@ export function CustomerDashboard() {
         </article>
 
         <aside className="panel dashboardNextPanel">
-          <p className="eyebrow">Next step</p>
-          <h2>{data?.projects.length ? "Open your event" : "Set the foundation"}</h2>
-          <p>{data?.projects.length ? "Choose an event to see its planning tools and the people working with you." : "Your private planning space is ready. Add the event details when you are ready to begin."}</p>
+          <p className="eyebrow">Account usage</p>
+          <h2>Workspace access</h2>
           <div className="usageSummary">
             <span>{eventsEntitlement ? `Events available: ${entitlementQuantity(eventsEntitlement)}` : isEarlyAccess ? "Planning access is ready" : "Event access is not active"}</span>
             <strong>{activeEventCount} active event{activeEventCount === 1 ? "" : "s"}</strong>
@@ -196,12 +189,6 @@ export function CustomerDashboard() {
           {subscription ? <><p className="statusLine">{customerStatusLabel(subscriptionLifecycleStatus(subscription))}</p><p>{formatAmount(subscription.amount_minor, subscription.currency)} / {formatBillingInterval(subscription.billing_interval)}</p><p className="helperText">{subscription.current_period_end ? `Renews or expires on ${formatDate(subscription.current_period_end)}` : "Your package period is not set yet."}</p></> : <p className="helperText">Choose a package to activate event planning access.</p>}
           <Link className="ghostButton" href="/billing">View billing</Link>
         </article> : null}
-        <article className="panel dashboardCard">
-          <p className="eyebrow">Planning focus</p>
-          <h2>Keep the important things close</h2>
-          <p>{data?.projects.length ? "Open an event to manage guests, vendors, budget, timeline and your planning team according to your role." : "Your event workspace will bring the planning details together in one calm place."}</p>
-          <p className="helperText">Only information supported by your account and event data appears here.</p>
-        </article>
         <article className="panel dashboardCard">
           <p className="eyebrow">Your account</p>
           <h2>{account?.account.name ?? "Customer account"}</h2>

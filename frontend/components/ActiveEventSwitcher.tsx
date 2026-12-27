@@ -24,7 +24,7 @@ export function ActiveEventSwitcher({
               </option>
             ))}
           </select>
-          <span className="helperText">Every budget, meeting, committee task, vendor, and invite below belongs to the selected event only.</span>
+          <span className="helperText">Showing information for this event only.</span>
         </label>
         {activeProjectId ? <Link className="ghostButton eventDetailsLink" data-icon="←" href={`/events/${activeProjectId}`}>Back to event details</Link> : null}
       </div>
