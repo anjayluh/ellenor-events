@@ -1115,3 +1115,30 @@ section.grid.twoColumns > :only-child { grid-column: 1 / -1; }
 @media (min-width: 861px) {
   .authPage { gap: clamp(24px, 4vw, 56px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+@media (max-width: 700px) {
+  .fourColumns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .fourColumns > .metric { padding: 14px; }
+  .fourColumns .metric p { font-size: .85rem; }
+  :is(.taskRegister, .vendorRegister) { display: block; min-width: 0; }
+  :is(.taskRegister, .vendorRegister) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(.taskRegister, .vendorRegister) > tbody { display: grid; gap: 12px; }
+  :is(.taskRegister, .vendorRegister) > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  :is(.taskRegister, .vendorRegister) > tbody > tr > td { display: block; border: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+  :is(.taskRegister, .vendorRegister) > tbody > tr > td:first-child,
+  :is(.taskRegister, .vendorRegister) > tbody > tr > td:last-child { grid-column: 1 / -1; }
+  :is(.taskRegister, .vendorRegister) > tbody > tr > td::before { display: block; color: var(--muted); font-size: .75rem; font-weight: 650; margin-bottom: 4px; }
+  .taskRegister > tbody > tr > td:nth-child(2)::before { content: 'Planning'; }
+  .taskRegister > tbody > tr > td:nth-child(3)::before { content: 'Assignee'; }
+  .taskRegister > tbody > tr > td:nth-child(4)::before { content: 'Due'; }
+  .vendorRegister > tbody > tr > td:nth-child(2)::before { content: 'Contact'; }
+  .vendorRegister > tbody > tr > td:nth-child(3)::before { content: 'Status'; }
+  .vendorRegister > tbody > tr > td:nth-child(4)::before { content: 'Budget-linked financials'; }
+  :is(.taskRegister, .vendorRegister) .tableActions { flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+  .fourColumns .metric .metricMoney { font-size: .95rem; }
+}
+@media (max-width: 620px) {
+  :is(.tableActions, .compactButtons, .communicationList .buttonRow) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :is(.tableActions, .compactButtons, .communicationList .buttonRow) > :is(button, a) { width: 100%; min-width: 0; padding-inline: 8px; }
+}

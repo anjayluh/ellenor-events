@@ -447,7 +447,7 @@ export function VendorsClientPage() {
         <div className="sectionHeader"><div><p className="eyebrow">Event vendors</p><h2>Service providers and budget readiness</h2></div><span className="badge softBadge">{vendors.length} shown</span></div>
         {vendors.length ? (
           <div className="tableScroller">
-            <table className="dataTable">
+            <table className="dataTable vendorRegister">
               <thead><tr><th>Vendor</th><th>Contact</th><th>Status</th><th>Budget-linked financials</th><th>Actions</th></tr></thead>
               <tbody>
                 {vendors.map((vendor) => {

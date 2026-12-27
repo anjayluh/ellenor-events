@@ -312,7 +312,7 @@ export function TasksClientPage() {
         <div className="sectionHeader"><div><p className="eyebrow">Event tasks</p><h2>Responsibilities and next steps</h2></div><span className="badge softBadge">{tasks.length} shown</span></div>
         {tasks.length ? (
           <div className="tableScroller">
-            <table className="dataTable">
+            <table className="dataTable taskRegister">
               <thead><tr><th>Task</th><th>Planning</th><th>Assignee</th><th>Due</th><th>Actions</th></tr></thead>
               <tbody>
                 {tasks.map((task) => (

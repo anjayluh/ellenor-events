@@ -40,3 +40,32 @@ privacy and terms navigation and overflow were checked, but full visual
 scoring was not completed. Recheck authenticated pages, mobile layouts and
 the budget register with an authorized local test session before treating
 the product-wide review as complete.
+
+## Signed-in local follow-up
+
+The in-chat browser was signed in and used to navigate the event workspace at
+its narrow viewport. Budget, checklist, timeline, functions, guests, team
+access, communications, documents, reports, meetings and vendors were opened
+and scrolled. Some views were inspected at sampled positions rather than every
+intermediate position. No records were edited or deleted during review.
+
+| Page | Narrow-screen assessment | Result |
+| --- | --- | --- |
+| Budget | 4/5 | Compact two-column metrics and labelled register verified |
+| Checklist | 4/5 | Replaced clipped table with labelled rows; verified |
+| Vendors | 4/5 | Replaced clipped table with labelled rows; verified |
+| Timeline | 3/5 | Readable, but long stacked action lists |
+| Functions | 3/5 | Readable, but many full-width actions |
+| Guests | 3/5 | Readable, but long stacked actions |
+| Team access | 3/5 | Clear labels; lengthy form needs further review |
+| Communications | 3/5 | Readable; many stacked actions |
+| Documents | 3/5 | Clear empty state; summary initially showed loading placeholders |
+| Reports | 3/5 | Readable after loading; long vertical summary |
+| Meetings | 3/5 | Clear empty state; duplicated empty panels |
+
+These are subjective sampled-layout scores, not full accessibility or
+desktop certifications. Remaining 3/5 layouts need a dedicated pass. The
+signed-in account did not provide admin or provider access; those views and
+other viewport sizes remain unverified. A database connection error on the
+vendor summary was also reproduced and corrected by disabling automatic
+prepared statements for psycopg connections.
