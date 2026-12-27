@@ -24,9 +24,9 @@ export function ActiveEventSwitcher({
               </option>
             ))}
           </select>
-          <span className="helperText">Showing information for this event only.</span>
         </label>
         {activeProjectId ? <Link className="ghostButton eventDetailsLink" data-icon="←" href={`/events/${activeProjectId}`}>Back to event details</Link> : null}
+        <p className="helperText eventScopeHint">Showing information for this event only.</p>
       </div>
     </section>
   );

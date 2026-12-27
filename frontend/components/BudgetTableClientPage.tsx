@@ -335,7 +335,7 @@ export function BudgetTableClientPage() {
         <article className="metric"><span>Outstanding</span><strong className="metricMoney">{formatMoney(summary?.total_outstanding ?? 0, summary?.currency)}</strong><p>{summary?.overdue_items ?? 0} overdue · {summary?.upcoming_payments_count ?? 0} upcoming</p></article>
       </section>
 
-      <section className="grid twoColumns">
+      <section className="grid twoColumns budgetOverviewGrid">
         <article className="panel resourceCard overviewPanel">
           <p className="eyebrow">Budget overview</p>
           <h2>Financial readiness</h2>
@@ -348,8 +348,12 @@ export function BudgetTableClientPage() {
               </div>
               <div>
                 <p className="helperText">Category breakdown</p>
-                <div className="planningAreaList">
-                  {summary.category_breakdown.map((category) => <span className="badge softBadge" key={category.category}>{category.category}: {formatMoney(category.committed_amount, summary.currency)} committed · {formatMoney(category.outstanding_amount, summary.currency)} open</span>)}
+                <div className="budgetBreakdown">
+                  {summary.category_breakdown.map((category) => <div key={category.category}>
+                    <strong>{category.category}</strong>
+                    <span>{formatMoney(category.committed_amount, summary.currency)} committed</span>
+                    <span>{formatMoney(category.outstanding_amount, summary.currency)} open</span>
+                  </div>)}
                 </div>
               </div>
               <p>Actuals recorded: {formatMoney(summary.total_actual, summary.currency)}{numericValue(summary.variance_amount) ? ` · variance ${formatMoney(summary.variance_amount, summary.currency)}` : ""}</p>
@@ -371,6 +375,8 @@ export function BudgetTableClientPage() {
           <p className="eyebrow">Budget categories</p>
           <h2>Organize event costs</h2>
           {canManage ? (
+            <details className="categoryEditor" open={editingCategoryId ? true : undefined}>
+            <summary>{editingCategoryId ? "Edit category" : "Add category"}</summary>
             <form className="stack" onSubmit={saveCategory}>
               <label className="formField">Category name<input value={categoryForm.name} onChange={(event) => setCategoryForm((current) => ({ ...current, name: event.target.value }))} placeholder="Photography & Video" /></label>
               <div className="grid twoColumns compactGrid">
@@ -382,6 +388,7 @@ export function BudgetTableClientPage() {
                 {editingCategoryId ? <button className="ghostButton" data-icon="×" disabled={Boolean(processing)} type="button" onClick={() => { setEditingCategoryId(null); setCategoryForm(emptyCategoryForm); }}>Cancel</button> : null}
               </div>
             </form>
+            </details>
           ) : <p>You can view budget categories, but editing is not enabled for your event role.</p>}
           <div className="planningAreaList">
             {categories.map((category) => (
@@ -396,7 +403,7 @@ export function BudgetTableClientPage() {
         </article>
       </section>
 
-      <section className="grid twoColumns">
+      <section className="budgetCompose">
         <article className="panel actionPanel">
           <details className="workspaceDisclosure" open={editingId ? true : undefined}>
           <summary>{editingId ? "Edit budget item" : "Add budget item"} <span>Record a cost or payment</span></summary>
@@ -435,9 +442,9 @@ export function BudgetTableClientPage() {
         </article>
       </section>
 
-      <section className="panel tablePanel">
+      <section className="panel tablePanel budgetRegister">
         <div className="sectionHeaderRow">
-          <div><p className="eyebrow">Budget register</p><h2>{project.title} financial tracker</h2></div>
+          <div><p className="eyebrow">Budget register</p><h2>Cost items</h2></div>
           <div className="buttonRow"><button className="ghostButton" data-icon="↺" type="button" onClick={() => setFilters(emptyFilters)}>Clear filters</button></div>
         </div>
         <div className="filterGrid">
@@ -451,23 +458,23 @@ export function BudgetTableClientPage() {
         </div>
         <div className="tableScroller">
           <table className="dataTable">
-            <thead><tr><th>Item</th><th>Vendor</th><th>Status</th><th>Planned</th><th>Committed</th><th>Actual</th><th>Paid</th><th>Outstanding</th><th>Due</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Item</th><th>Vendor</th><th>Status</th><th>Planned</th><th>Paid</th><th>Outstanding</th><th>Due</th><th>Actions</th></tr></thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td><strong>{item.name}</strong><small>{functionOptions.find((option) => option.id === item.function_id)?.name ?? "Event-wide"} · {item.category}{item.description ? ` · ${item.description}` : ""}</small>{item.booking_id ? <small>From an approved quotation</small> : null}</td>
-                  <td>{item.vendor_id && item.vendor_name ? <Link href={`/vendors?project=${project.id}`}>{item.vendor_name}</Link> : "Not linked"}</td>
-                  <td><span className={item.status === "PAID" ? "badge successBadge" : item.is_overdue ? "badge warningBadge" : "badge softBadge"}>{statusLabel(item.status)}</span></td>
-                  <td>{formatMoney(item.planned_amount, item.currency)}</td>
-                  <td>{formatMoney(item.committed_amount, item.currency)}</td>
-                  <td>{formatMoney(item.actual_amount, item.currency)}</td>
-                  <td>{formatMoney(item.paid_amount, item.currency)}</td>
-                  <td>{formatMoney(item.outstanding_amount, item.currency)}</td>
-                  <td>{item.due_date ?? "Not set"}</td>
-                  <td><div className="buttonRow tableActions"><button className="ghostButton" data-icon="✎" disabled={!canManage || Boolean(processing)} type="button" onClick={() => startEdit(item)}>Edit</button>{!item.booking_id ? <button className="ghostButton danger" data-icon="−" disabled={!canManage || Boolean(processing)} type="button" onClick={() => void deleteItem(item.id)}>{processing === `delete-${item.id}` ? "Deleting..." : "Delete"}</button> : null}</div></td>
+                  <td data-label="Item"><strong>{item.name}</strong><small>{functionOptions.find((option) => option.id === item.function_id)?.name ?? "Event-wide"} · {item.category}{item.description ? ` · ${item.description}` : ""}</small>{item.booking_id ? <small>From an approved quotation</small> : null}
+                    <details className="costDetails"><summary>Cost breakdown</summary><small>Committed: {formatMoney(item.committed_amount, item.currency)}</small><small>Actual: {formatMoney(item.actual_amount, item.currency)}</small></details>
+                  </td>
+                  <td data-label="Vendor">{item.vendor_id && item.vendor_name ? <Link href={`/vendors?project=${project.id}`}>{item.vendor_name}</Link> : "Not linked"}</td>
+                  <td data-label="Status"><span className={item.status === "PAID" ? "badge successBadge" : item.is_overdue ? "badge warningBadge" : "badge softBadge"}>{statusLabel(item.status)}</span></td>
+                  <td data-label="Planned">{formatMoney(item.planned_amount, item.currency)}</td>
+                  <td data-label="Paid">{formatMoney(item.paid_amount, item.currency)}</td>
+                  <td data-label="Outstanding">{formatMoney(item.outstanding_amount, item.currency)}</td>
+                  <td data-label="Due">{item.due_date ?? "Not set"}</td>
+                  <td data-label="Actions"><div className="buttonRow tableActions"><button className="ghostButton" data-icon="✎" disabled={!canManage || Boolean(processing)} type="button" onClick={() => startEdit(item)}>Edit</button>{!item.booking_id ? <button className="ghostButton danger" data-icon="−" disabled={!canManage || Boolean(processing)} type="button" onClick={() => void deleteItem(item.id)}>{processing === `delete-${item.id}` ? "Deleting..." : "Delete"}</button> : null}</div></td>
                 </tr>
               ))}
-              {!items.length ? <tr><td colSpan={10}>No budget items yet. Add venue, catering, decor, attire, transport, and other event costs to begin tracking payment readiness.</td></tr> : null}
+              {!items.length ? <tr><td colSpan={8}>No matching budget items. Adjust your filters or add a cost to get started.</td></tr> : null}
             </tbody>
           </table>
         </div>

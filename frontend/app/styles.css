@@ -1022,3 +1022,96 @@ form > .primaryButton, form > .secondaryButton { justify-self: start; }
 }
 .workspaceDisclosure[open] > summary { margin-bottom: 20px; }
 .workspaceDisclosure > summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 4px; }
+
+.eventSwitcherHeader { align-items: end; column-gap: 20px; row-gap: 6px; }
+.sectionHeaderRow { align-items: center; display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: space-between; }
+section.grid.twoColumns { align-items: start; }
+section.grid.twoColumns > :only-child { grid-column: 1 / -1; }
+.stack > .buttonRow, .stack > .buttonRow .buttonRow { margin-top: 4px; }
+.eventSwitcherHeader .eventDetailsLink { align-self: end; justify-self: start; margin: 0; }
+.eventScopeHint { grid-column: 1 / -1; margin: 0; }
+.budgetOverviewGrid { align-items: start; }
+.budgetOverviewGrid > *, .budgetCompose > * { min-width: 0; }
+.budgetCompose { margin-block: 20px; }
+.budgetCompose .workspaceDisclosure > summary { display: list-item; }
+.categoryEditor { margin-block: 16px; }
+.categoryEditor > summary, .costDetails > summary { color: var(--purple); cursor: pointer; font-weight: 650; }
+.categoryEditor[open] > summary { margin-bottom: 14px; }
+.budgetBreakdown { display: grid; margin-block: 10px 16px; }
+.budgetBreakdown > div {
+  align-items: baseline;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 5px 12px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding-block: 10px;
+}
+.budgetBreakdown span { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.budgetRegister { container-type: inline-size; }
+.filterGrid {
+  align-items: end;
+  background: var(--surface-variant);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 18px 22px;
+  padding: 16px;
+}
+.filterGrid .checkboxField { align-self: center; }
+.filterGrid .checkboxField input { width: auto; min-height: auto; }
+.tablePanel .sectionHeaderRow { align-items: center; gap: 16px; }
+.tablePanel .sectionHeaderRow :is(h2, p) { margin: 0; }
+.tablePanel .sectionHeaderRow > div:first-child { display: grid; gap: 4px; }
+.tablePanel .sectionHeaderRow .buttonRow { margin: 0; }
+.costDetails { margin-top: 8px; font-size: .85rem; }
+.budgetRegister .dataTable { min-width: 0; }
+.budgetRegister .dataTable td { overflow-wrap: anywhere; }
+.budgetRegister .tableActions { gap: 6px; margin: 0; }
+.budgetRegister .tableActions button { min-height: 36px; padding: 7px 10px; }
+@container (max-width: 1050px) {
+  .filterGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .budgetRegister .dataTable thead { display: none; }
+  .budgetRegister .dataTable, .budgetRegister .dataTable tbody { display: block; }
+  .budgetRegister .dataTable tr {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: grid;
+    gap: 8px 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block: 12px;
+    padding: 14px;
+  }
+  .budgetRegister .dataTable td { border: 0; display: block; padding: 0; }
+  .budgetRegister .dataTable td:first-child { grid-column: 1 / -1; }
+  .budgetRegister .dataTable td:not(:first-child)::before {
+    color: var(--muted);
+    content: attr(data-label);
+    display: block;
+    font-size: .75rem;
+    font-weight: 650;
+    margin-bottom: 3px;
+  }
+}
+@container (min-width: 701px) and (max-width: 1050px) {
+  .budgetRegister .dataTable tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 440px) {
+  .filterGrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .budgetBreakdown > div { grid-template-columns: 1fr; }
+  .eventSwitcherHeader { grid-template-columns: 1fr; }
+  .eventSwitcherHeader .eventDetailsLink { justify-self: stretch; text-align: center; }
+}
+@media (min-width: 768px) {
+  .weddingHero { min-height: min(680px, 78svh); padding-block: clamp(32px, 5vw, 64px) 20px; }
+}
+.authIntro { container-type: inline-size; min-width: 0; }
+.authIntro h1 { font-size: clamp(2.15rem, 11cqw, 3.8rem); overflow-wrap: anywhere; }
+.publicInfoSection:nth-child(3n) { max-width: none; }
+.publicInfoSection > p:not(.eyebrow), .publicInfoSection > ul { max-width: 72ch; }
+@media (min-width: 861px) {
+  .authPage { gap: clamp(24px, 4vw, 56px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
