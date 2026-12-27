@@ -268,7 +268,7 @@ export function TimelineClientPage() {
         <article className="metric"><span>Conflicts</span><strong>{summary?.conflicts ?? 0}</strong><p>{summary?.conflicts ? "Review overlaps before the event" : "No overlaps detected"}</p></article>
       </section>
 
-      <section className="grid twoColumns">
+      <section className="grid twoColumns timelineOverviewGrid">
         <article className="panel resourceCard overviewPanel">
           <p className="eyebrow">Next up</p>
           {nextItem ? (

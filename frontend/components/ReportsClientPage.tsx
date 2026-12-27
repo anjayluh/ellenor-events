@@ -29,6 +29,7 @@ export function ReportsClientPage() {
     if (!project) return;
     let mounted = true;
     setError("");
+    setSummary(null);
     void apiGet<ReportSummary>(`/projects/${project.id}/reports/summary`).then((data) => {
       if (mounted) setSummary(data);
     }).catch((requestError: unknown) => {
@@ -59,6 +60,7 @@ export function ReportsClientPage() {
   if (state === "empty") return <StateBlock title="No event yet" message="Create or join an event to see its planning report." />;
   if (state === "selection_required") return <><ActiveEventSwitcher projects={projects} onChange={selectProject} /><StateBlock title="Choose an event" message={message || "Select the event you want to review."} /></>;
   if (state === "error" || !project) return <StateBlock title="Reports unavailable" message={message || "Could not load the selected event."} />;
+  if (error && !summary) return <StateBlock title="Reports unavailable" message={error} />;
 
   return <>
     <ActiveEventSwitcher projects={projects} activeProjectId={project.id} onChange={selectProject} />

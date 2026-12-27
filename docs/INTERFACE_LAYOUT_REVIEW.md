@@ -69,3 +69,40 @@ signed-in account did not provide admin or provider access; those views and
 other viewport sizes remain unverified. A database connection error on the
 vendor summary was also reproduced and corrected by disabling automatic
 prepared statements for psycopg connections.
+
+## Desktop and admin follow-up
+
+The earlier gaps above describe the previous pass. A signed-in local browser
+review subsequently opened the event navigation at 1440px and 1024px, scrolled
+to the bottom of each page, and inspected top, middle and bottom captures.
+An authorized super-admin account also opened Platform operations and scrolled
+through the staff, users, audit, customer, catalogue and billing sections.
+No administrative mutations were made. The scores below are subjective layout
+assessments, not accessibility certification. They describe the sampled event,
+which had mostly empty planning sections.
+
+| Page | Spacing | Cards | Arrangement | Inputs | Readability | Score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Overview (1024px) | 4 | 4 | 4 | 4 | 4 | 80% |
+| Functions | 4 | 4 | 4 | 4 | 4 | 80% |
+| Checklist | 4 | 4 | 4 | 4 | 4 | 80% |
+| Timeline | 4 | 3 | 4 | 4 | 5 | 80% |
+| Meetings | 4 | 4 | 4 | N/A | 4 | 80% |
+| Guests & RSVPs | 4 | 4 | 4 | 4 | 4 | 80% |
+| Team access | 4 | 4 | 4 | 4 | 4 | 80% |
+| Communications | 4 | 4 | 4 | 4 | 4 | 80% |
+| Vendors | 4 | 4 | 4 | 4 | 4 | 80% |
+| Budget | 4 | 4 | 4 | 4 | 4 | 80% |
+| Documents | 4 | 4 | 4 | 4 | 4 | 80% |
+| Reports (header and loading only) | 4 | N/A | 4 | N/A | 4 | 80% |
+| Admin, before table correction | 3 | 2 | 3 | 4 | 4 | 64% |
+| Admin, after table correction | 4 | 4 | 4 | 4 | 4 | 80% |
+
+Admin tables were widened to prevent clipped columns; the rebuilt admin page
+was checked visually. Timeline's editor now gets the wider column. Guest and
+vendor read summaries no longer fail just because an allowance is absent;
+creation still requires its existing permission and allowance checks. Reports
+now show a failure instead of remaining in a loading state after a failed fetch.
+The report's populated summary was not verified in this pass. The production
+deployment status and public page checks do not establish authenticated
+production access or a complete role-by-role audit.

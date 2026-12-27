@@ -1035,6 +1035,10 @@ section.grid.twoColumns > :only-child { grid-column: 1 / -1; }
 .eventSwitcherHeader .eventDetailsLink { align-self: end; justify-self: start; margin: 0; }
 .eventScopeHint { grid-column: 1 / -1; margin: 0; }
 .budgetOverviewGrid { align-items: start; }
+.timelineOverviewGrid { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+@media (max-width: 900px) {
+  .timelineOverviewGrid { grid-template-columns: minmax(0, 1fr); }
+}
 .budgetOverviewGrid > *, .budgetCompose > * { min-width: 0; }
 .budgetCompose { margin-block: 20px; }
 .budgetCompose .workspaceDisclosure > summary { display: list-item; }
