@@ -128,8 +128,8 @@ def usage_from_count(used: int, limit: int | None) -> VendorUsageRead:
 
 
 def vendor_usage(db: Session, project: Project) -> VendorUsageRead:
-    entitlement = resolve_event_vendor_entitlement(db, project.customer_account_id)
-    return usage_from_count(vendor_count(db, project.id), entitlement.quantity)
+    entitlements = active_entitlements(db, project.customer_account_id, VENDORS_PER_EVENT_ENTITLEMENT_KEY)
+    return usage_from_count(vendor_count(db, project.id), entitlements[0].quantity if entitlements else 0)
 
 
 def assert_vendor_capacity(db: Session, project: Project) -> None:

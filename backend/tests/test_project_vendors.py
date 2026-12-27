@@ -268,6 +268,18 @@ def test_vendor_creation_requires_vendor_entitlement(client, db_session: Session
     assert response.json()["detail"]["code"] == "VENDOR_ENTITLEMENT_REQUIRED"
 
 
+def test_vendor_summary_remains_readable_without_a_package(client, db_session: Session, monkeypatch):
+    monkeypatch.setattr(settings, "billing_mode", "enabled")
+    owner = create_user(db_session)
+    project = create_project_with_member(db_session, owner)
+    db_session.commit()
+    headers = auth_headers(owner)
+    summary = client.get(f"/projects/{project.id}/vendors/summary", headers=headers)
+    assert summary.status_code == 200
+    assert summary.json()["vendor_usage"]["limit"] == 0
+    assert client.post(f"/projects/{project.id}/vendors", headers=headers, json={"name": "Sound Team", "category": "PA_SOUND"}).status_code == 402
+
+
 def test_vendor_creation_honors_existing_early_access_grant_only_when_billing_is_disabled(client, db_session: Session, monkeypatch):
     owner = create_user(db_session, name="Owner")
     project = create_project_with_member(db_session, owner, title="Early Access Wedding")

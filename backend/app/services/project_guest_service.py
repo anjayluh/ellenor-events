@@ -83,8 +83,9 @@ def usage_from_count(key: str, label: str, used: int, limit: int | None) -> Gues
 
 
 def guest_usage(db: Session, project: Project) -> GuestUsageRead:
-    entitlement = resolve_event_guest_entitlement(db, project.customer_account_id)
-    return usage_from_count(GUESTS_PER_EVENT_ENTITLEMENT_KEY, "Guests", guest_count(db, project.id), entitlement.quantity)
+    entitlements = active_entitlements(db, project.customer_account_id, GUESTS_PER_EVENT_ENTITLEMENT_KEY)
+    limit = entitlements[0].quantity if entitlements else 0
+    return usage_from_count(GUESTS_PER_EVENT_ENTITLEMENT_KEY, "Guests", guest_count(db, project.id), limit)
 
 
 def invitation_email_usage(db: Session, project: Project) -> GuestUsageRead:

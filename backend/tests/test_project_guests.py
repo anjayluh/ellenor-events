@@ -96,6 +96,20 @@ def test_guest_limit_is_enforced_without_hardcoded_package_values(client, db_ses
     assert summary.json()["guest_usage"] == {"key": "guests_per_event", "used": 1, "limit": 1, "remaining": 0, "label": "Guests"}
 
 
+def test_guest_summary_remains_readable_without_a_package(client, db_session: Session, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "billing_mode", "enabled")
+    owner = create_user(db_session)
+    project = create_project_with_member(db_session, owner)
+    db_session.commit()
+    headers = auth_headers(owner)
+    summary = client.get(f"/projects/{project.id}/guests/summary", headers=headers)
+    assert summary.status_code == 200
+    assert summary.json()["guest_usage"]["limit"] == 0
+    assert client.post(f"/projects/{project.id}/guests", headers=headers, json=guest_payload()).status_code == 402
+
+
 def test_invitation_requires_email_consumes_quota_and_is_idempotent(client, db_session: Session):
     owner = create_user(db_session, name="Owner")
     project = create_project_with_member(db_session, owner, title="Invitation Wedding")
