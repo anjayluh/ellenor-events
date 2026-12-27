@@ -148,7 +148,7 @@ export function AdminClientPage() {
   if (accessState === "not_admin" || !me) return <StateBlock title="Team access needed" message="You are signed in, but this account does not have access to the Ellenor Events team area. Return to your workspace or contact an administrator." action={{ href: "/", label: "Back to my workspace" }} />;
 
   return (
-    <section className="stack">
+    <section className="stack adminWorkspace">
       <article className="hero compact">
         <p className="eyebrow">Ellenor Admin</p>
         <h1>Platform operations</h1>

@@ -222,6 +222,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .compactGrid { margin-top: 0; }
 .tablePanel { min-width: 0; }
+.adminWorkspace .grid.twoColumns { grid-template-columns: minmax(0, 1fr); }
+.adminWorkspace .dataTable { min-width: 640px; }
+.adminWorkspace .dataTable td { overflow-wrap: anywhere; }
+.adminWorkspace .actionPanel form { max-width: 48rem; }
 .tableScroller { overflow-x: auto; width: 100%; }
 .dataTable { border-collapse: collapse; min-width: 860px; width: 100%; }
 .dataTable th { color: var(--purple); font-size: 0.78rem; letter-spacing: 0.08em; text-align: left; text-transform: uppercase; }
