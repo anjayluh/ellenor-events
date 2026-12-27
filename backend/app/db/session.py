@@ -13,7 +13,9 @@ _session_factory: sessionmaker[Session] | None = None
 def get_engine() -> Engine:
     global engine
     if engine is None:
-        engine = create_engine(settings.sqlalchemy_database_url, pool_pre_ping=True)
+        database_url = settings.sqlalchemy_database_url
+        connect_args = {"prepare_threshold": None} if database_url.startswith("postgresql+psycopg://") else {}
+        engine = create_engine(database_url, pool_pre_ping=True, connect_args=connect_args)
     return engine
 
 
