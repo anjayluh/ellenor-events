@@ -82,7 +82,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .actionPanel { box-shadow: var(--shadow-2); }
 .stack { display: grid; gap: 14px; }
 .eventCard { border: 1px solid var(--border); border-radius: 22px; padding: 18px; background: var(--card); box-shadow: var(--shadow-1); }
-.resourceCard { gap: 12px; min-height: 100%; }
+.resourceCard { gap: 12px; min-height: 0; }
+.main > .panel + .panel, .main > .grid + .panel, .main > .panel + .grid { margin-top: 18px; }
 .resourceCard h2, .panel h2 { margin-top: 0; }
 .resourceCard .buttonRow { margin-top: auto; padding-top: 8px; }
 .eventCard h3 { margin: 0 0 12px; }
@@ -146,7 +147,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .eventMetric { gap: 8px; min-width: 0; }
 .eventMetric strong { font-size: clamp(2rem, 4vw, 3rem); overflow-wrap: anywhere; }
 .eventMetric p { color: var(--muted); margin: 0; }
-.overviewPanel, .attentionPanel { min-height: 100%; }
+.overviewPanel, .attentionPanel { min-height: 0; }
 .planningAreaList { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .quickActionGrid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 12px; }
 .attentionList { display: grid; gap: 10px; }
