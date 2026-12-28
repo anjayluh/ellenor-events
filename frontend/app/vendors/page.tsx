@@ -1,14 +1,11 @@
+import { PageHeading } from "../../components/PageHeading";
 import { PortalShell } from "../../components/PortalShell";
 import { VendorsClientPage } from "../../components/VendorsClientPage";
 
 export default function VendorsPage() {
   return (
     <PortalShell>
-      <section className="hero compact">
-        <p className="eyebrow">Event resources</p>
-        <h1>Event vendors</h1>
-        <p>Track suppliers, quotations, bookings and linked budget items.</p>
-      </section>
+      <PageHeading eyebrow="Event resources" title="Event vendors" description="Track suppliers, quotations, bookings and linked budget items." />
       <VendorsClientPage />
     </PortalShell>
   );

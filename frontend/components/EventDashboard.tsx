@@ -7,6 +7,7 @@ import { formatDate } from "../lib/customer-display";
 import { formatFunctionTime, type EventFunction } from "../lib/event-functions";
 import type { BudgetItemSummary, CommunicationSummary, DocumentSummary, Meeting, MeetingSummary, Project, ProjectRole, TimelineSummary } from "../lib/types";
 import { WorkspaceDataState } from "./WorkspaceDataState";
+import { PageHeading } from "./PageHeading";
 
 const EVENT_ADMIN_ROLES: ProjectRole[] = ["OWNER", "PARTNER", "COMMITTEE_CHAIR"];
 const COORDINATOR_ROLES: ProjectRole[] = ["OWNER", "PARTNER", "COMMITTEE_CHAIR", "COMMITTEE_MEMBER"];
@@ -177,23 +178,19 @@ export function EventDashboard({ project }: { project: Project }) {
 
   return (
     <>
-      <section className="hero compact eventHero">
-        <div>
-          <p className="eyebrow">{titleCase(currentProject.type)} workspace</p>
-          <h1>{currentProject.title}</h1>
+      <PageHeading eyebrow={`${titleCase(currentProject.type)} workspace`} title={currentProject.title} description="See your event’s progress and open the planning tools below." meta={
           <div className="eventHeroMeta">
             <span>{currentProject.event_date ? formatDate(currentProject.event_date) : "Date to be confirmed"}</span>
             <span>{currentProject.status === "archived" ? "Archived" : "Active planning"}</span>
             <span>{titleCase(role)}</span>
           </div>
-          <p>See your event’s progress and open the planning tools below.</p>
-        </div>
-        <div className="eventHeroActions">
+      } actions={
+        <>
           {canEditEvent ? <Link className="secondaryButton" data-icon="✎" href={`/events/${currentProject.id}/settings`}>Edit event</Link> : null}
           {["OWNER", "PARTNER"].includes(role) ? <Link className="secondaryButton" href={`/invites?project=${currentProject.id}&role=PARTNER`}>Invite a co-owner</Link> : null}
           <Link className="primaryButton" data-icon="→" href={`/timeline?project=${currentProject.id}`}>View timeline</Link>
-        </div>
-      </section>
+        </>
+      } />
 
       {failedPaths.length ? <div className="panel" role="alert">
         <p>Some event information could not be loaded. The figures may be incomplete.</p>

@@ -1,3 +1,4 @@
+import { PageHeading } from "../../../components/PageHeading";
 import { InviteAcceptance } from "../../../components/InviteAcceptance";
 import { PortalShell } from "../../../components/PortalShell";
 
@@ -10,11 +11,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
   return (
     <PortalShell>
-      <section className="hero compact">
-        <p className="eyebrow">Invitation</p>
-        <h1>You have been invited to help coordinate an event.</h1>
-        <p>Confirm your details to connect this invitation to your Ellenor Events account.</p>
-      </section>
+      <PageHeading eyebrow="Invitation" title="You have been invited to help coordinate an event." description="Confirm your details to connect this invitation to your Ellenor Events account." />
       <InviteAcceptance token={token} />
     </PortalShell>
   );
