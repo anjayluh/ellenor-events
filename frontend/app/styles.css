@@ -915,6 +915,33 @@ ul.weddingDetails { list-style: none; }
 .planningJourneySteps p { color: var(--muted); }
 .planningJourney > .primaryButton { justify-self: start; }
 
+.professionalPlanning {
+  align-items: center;
+  background: linear-gradient(125deg, #f4edf5, #faf5e9);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  display: grid;
+  gap: clamp(24px, 5vw, 72px);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  margin: 0 0 clamp(32px, 5vw, 72px);
+  padding: clamp(24px, 4vw, 56px);
+}
+.professionalPlanningIntro { display: grid; gap: 14px; justify-items: start; }
+.professionalPlanningIntro :is(h2, p) { margin: 0; }
+.professionalPlanningIntro h2 { color: var(--purple); font-size: clamp(1.8rem, 3vw, 2.8rem); line-height: 1.13; text-wrap: balance; }
+.professionalPlanningIntro > p:not(.eyebrow) { color: var(--muted); line-height: 1.6; max-width: 48ch; }
+.professionalPlanningIntro .secondaryButton { margin-top: 6px; }
+.professionalPlanningServices { display: grid; list-style: none; margin: 0; padding: 0; }
+.professionalPlanningServices li { align-items: start; border-top: 1px solid var(--border); display: grid; gap: 16px; grid-template-columns: 32px minmax(0, 1fr); padding: 18px 0; }
+.professionalPlanningServices li:last-child { border-bottom: 1px solid var(--border); }
+.professionalPlanningServices li > span { color: var(--purple); font-size: .8rem; font-weight: 800; padding-top: 4px; }
+.professionalPlanningServices :is(h3, p) { margin: 0; }
+.professionalPlanningServices h3 { color: var(--purple); font-size: 1.15rem; }
+.professionalPlanningServices p { color: var(--muted); line-height: 1.5; margin-top: 4px; }
+@media (max-width: 760px) {
+  .professionalPlanning { grid-template-columns: 1fr; }
+}
+
 .directoryIntro { display: grid; gap: .55rem; max-width: 70ch; }
 .directoryIntro :is(h1, p) { margin: 0; }
 .directoryIntro h1 { color: var(--purple); font-size: clamp(2rem, 3.5vw, 3.6rem); line-height: 1.12; }

@@ -95,7 +95,7 @@ export function CustomerDashboard() {
           <div className="weddingHeroCopy">
             <p className="eyebrow">Ellenor Events · Made for celebrations in Uganda</p>
             <h1>Your online wedding planning assistant</h1>
-            <p>Bring your guest list, invitations, RSVPs, budget, checklist and vendors together in one place.</p>
+            <p>Bring your guest list, invitations, RSVPs, budget, checklist, and vendors together in one place.</p>
             <div className="buttonRow">
               <Link className="primaryButton" href="/register">Start planning your wedding</Link>
               <Link className="secondaryButton" href="/login">Sign in</Link>
@@ -112,6 +112,19 @@ export function CustomerDashboard() {
             <li><PlanningIllustration kind="details" /><span className="journeyNumber">03 · Keep track</span><h3>Bring the details together</h3><p>Manage vendors, the budget, checklist and programme in one event workspace.</p></li>
           </ol>
           <Link className="primaryButton" href="/register">Start planning</Link>
+        </section>
+        <section className="professionalPlanning" aria-labelledby="professional-planning-title">
+          <div className="professionalPlanningIntro">
+            <p className="eyebrow">Ellenor Events · Professional planning</p>
+            <h2 id="professional-planning-title">A little more help bringing your vision to life?</h2>
+            <p>Already planning your wedding? If you would like expert support, our team can help with the details, from the first conversation to the wedding day.</p>
+            <Link className="secondaryButton" href="/services">Explore our planning services <span aria-hidden="true">→</span></Link>
+          </div>
+          <ul className="professionalPlanningServices" aria-label="Professional planning services">
+            <li><span aria-hidden="true">01</span><div><h3>Full wedding planning</h3><p>Thoughtful support from initial vision to the celebration.</p></div></li>
+            <li><span aria-hidden="true">02</span><div><h3>Wedding day coordination</h3><p>A dedicated team to keep the day flowing smoothly.</p></div></li>
+            <li><span aria-hidden="true">03</span><div><h3>Planning consultations</h3><p>Practical guidance for couples planning at their own pace.</p></div></li>
+          </ul>
         </section>
       </>
     );

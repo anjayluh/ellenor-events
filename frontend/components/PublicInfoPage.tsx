@@ -15,12 +15,15 @@ const content: Record<string, { eyebrow: string; title: string; intro: string; s
   },
   services: {
     eyebrow: "What Ellenor offers",
-    title: "Planning tools for the work behind the celebration.",
-    intro: "Use Ellenor as a private event workspace, or discover the local providers who can help you bring the day to life.",
+    title: "Planning tools and a helping hand.",
+    intro: "Use the Ellenor digital workspace to plan at your own pace. If you prefer hands-on support, our professional wedding planning team can help too.",
     sections: [
       { eyebrow: "Plan", title: "A connected event workspace.", body: "Keep tasks, guests, budget, timeline, documents, meetings and event communications connected to the event they belong to.", bullets: ["Event overview and checklist", "Guests, invitations and RSVP tracking", "Budget and provider-linked costs", "Timeline, meetings and private documents"] },
       { eyebrow: "Discover", title: "Meet providers with something real to show.", body: "Browse published Ugandan providers, open their profiles, review services and packages, then start a conversation when you are ready.", bullets: ["Search by category and location", "View services, packages and sample work", "Request an enquiry or meeting", "Keep provider conversations connected to your event"] },
-      { eyebrow: "Coordinate", title: "Share the right work with the right people.", body: "Invite a partner, committee member or family viewer with permissions that match their role. Your planning information stays private to the people involved." }
+      { eyebrow: "Coordinate", title: "Share the right work with the right people.", body: "Invite a partner, committee member or family viewer with permissions that match their role. Your planning information stays private to the people involved." },
+      { eyebrow: "Professional planning", title: "Full wedding planning", body: "Work with Ellenor Events on the vision, supplier decisions and planning details leading up to your celebration." },
+      { eyebrow: "Professional planning", title: "Wedding day coordination", body: "Bring the schedule and supplier handovers together with dedicated coordination on the day." },
+      { eyebrow: "Professional planning", title: "Planning consultations", body: "Discuss your plans and get practical guidance on the next steps, without committing to full planning." }
     ]
   },
   contact: {
@@ -73,6 +76,13 @@ export function PublicInfoPage({ page }: { page: keyof typeof content }) {
       <section className="publicInfoSections">
         {data.sections.map((section) => <article className="publicInfoSection" key={section.title}><p className="eyebrow">{section.eyebrow}</p><h2>{section.title}</h2><p>{section.body}</p>{section.bullets ? <ul>{section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul> : null}</article>)}
       </section>
+      {page === "services" ? (
+        <div className="buttonRow">
+          <a className="secondaryButton" href="mailto:ellenoreventsug@gmail.com?subject=Wedding%20planning%20enquiry">Enquire about planning services</a>
+          <a className="secondaryButton" href="mailto:ellenoreventsug@gmail.com">ellenoreventsug@gmail.com</a>
+          <a className="secondaryButton" href="tel:+256774622827">+256 774 622 827</a>
+        </div>
+      ) : null}
     </section>
   );
 }
