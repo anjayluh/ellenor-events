@@ -289,8 +289,8 @@ export function TimelineClientPage() {
         </article>
 
         <article className="panel actionPanel">
-          <p className="eyebrow">Timeline item</p>
-          <h2>{editingId ? "Edit schedule item" : "Add Timeline Item"}</h2>
+          <details className="workspaceDisclosure" open={editingId ? true : undefined}>
+          <summary> {editingId ? "Edit schedule item" : "Add timeline item"}<span>Record an activity and its timing</span></summary>
           {canManage ? (
             <form className="stack" onSubmit={saveItem}>
               <label className="formField">Title<input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="Introduction ceremony" aria-invalid={Boolean(titleError)} />{titleError ? <span className="errorText">{titleError}</span> : <span className="helperText">Required. Name the activity clearly for the whole planning team.</span>}</label>
@@ -310,6 +310,7 @@ export function TimelineClientPage() {
               <div className="buttonRow"><button className="primaryButton" data-icon="✓" disabled={!canSubmit} type="submit">{processing?.startsWith("update") ? "Saving..." : editingId ? "Save changes" : "Add item"}</button>{editingId ? <button className="ghostButton" data-icon="×" disabled={Boolean(processing)} type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }}>Cancel</button> : null}</div>
             </form>
           ) : <p>You can view this event timeline, but editing is limited to event owners and authorized coordinators.</p>}
+          </details>
           <p>{notice}</p>
         </article>
       </section>

@@ -1181,3 +1181,46 @@ section.grid.twoColumns > :only-child { grid-column: 1 / -1; }
 }
 .eventSwitcherHeader .eventScopeHint { margin-top: 4px; }
 .eventMetric strong, .metricMoney { overflow-wrap: anywhere; }
+
+.appFrame .main {
+  max-width: 1600px;
+  margin-inline: auto;
+}
+.appFrame .main .grid {
+  gap: clamp(16px, 1.5vw, 24px);
+}
+.appFrame .main .grid.twoColumns,
+.appFrame .main .timelineOverviewGrid,
+.appFrame .main .budgetOverviewGrid {
+  align-items: start;
+}
+.appFrame .main .panel {
+  min-width: 0;
+  padding: clamp(18px, 1.8vw, 28px);
+}
+.appFrame .main .panel form {
+  width: 100%;
+  max-width: 52rem;
+}
+.appFrame .main .panel input:not([type="checkbox"]):not([type="radio"]),
+.appFrame .main .panel select,
+.appFrame .main .panel textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.appFrame .main > .grid + .grid,
+.appFrame .main > .panel + .panel,
+.appFrame .main > .grid + .panel,
+.appFrame .main > .panel + .grid {
+  margin-top: clamp(16px, 1.5vw, 24px);
+}
+.timelineOverviewGrid .actionPanel > .workspaceDisclosure + p {
+  margin-top: 12px;
+}
+.meetingWorkspaceGrid > .stack,
+.timelineOverviewGrid > .panel {
+  min-width: 0;
+}
+.meetingWorkspaceGrid > .stack > .buttonRow {
+  gap: 8px;
+}
