@@ -25,6 +25,8 @@ class VendorProfilePublicRead(BaseModel):
     user_id: UUID
     business_name: str
     category: str
+    category_aliases: list[str] = Field(default_factory=list)
+    search_keywords: list[str] = Field(default_factory=list)
     contact_email: str | None = None
     contact_phone: str | None = None
     location: str | None = None

@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Security, status
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.responses import Response
-from sqlalchemy import or_, text
+from sqlalchemy import String, cast, or_, text
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentUser, bearer_scheme, get_current_user, get_project_membership, membership_role, trusted_backend_write
@@ -230,7 +230,10 @@ def list_vendor_marketplace(
         User.deleted_at.is_(None),
     )
     if category:
-        query = query.filter(VendorProfile.category == category)
+        query = query.filter(or_(
+            VendorProfile.category == category,
+            cast(VendorProfile.category_aliases, String).icontains(f'"{category}"', autoescape=True),
+        ))
     if q and (term := q.strip()):
         matching_service = db.query(VendorService.id).filter(
             VendorService.vendor_user_id == VendorProfile.user_id, VendorService.is_active.is_(True),
@@ -240,9 +243,11 @@ def list_vendor_marketplace(
             VendorProfile.business_name.icontains(term, autoescape=True),
             VendorProfile.category.icontains(term, autoescape=True),
             VendorProfile.location.icontains(term, autoescape=True),
+            cast(VendorProfile.search_keywords, String).icontains(term, autoescape=True),
+            cast(VendorProfile.category_aliases, String).icontains(term, autoescape=True),
             matching_service,
         ))
-    query = query.order_by(VendorProfile.business_name.asc(), VendorProfile.user_id)
+    query = query.order_by(VendorProfile.listing_priority.desc(), VendorProfile.business_name.asc(), VendorProfile.user_id)
     if limit is not None:
         query = query.limit(limit)
     return [
@@ -250,6 +255,8 @@ def list_vendor_marketplace(
             user_id=profile.user_id,
             business_name=profile.business_name,
             category=profile.category,
+            category_aliases=profile.category_aliases,
+            search_keywords=profile.search_keywords,
             contact_email=profile.contact_email,
             contact_phone=profile.contact_phone,
             location=profile.location,

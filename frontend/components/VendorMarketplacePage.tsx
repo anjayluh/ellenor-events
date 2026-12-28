@@ -11,6 +11,8 @@ type VendorProfile = {
   user_id: string;
   business_name: string;
   category: string;
+  category_aliases?: string[];
+  search_keywords?: string[];
   location?: string | null;
   bio?: string | null;
   cover_image_url?: string | null;
@@ -36,11 +38,11 @@ export function VendorMarketplacePage() {
     return () => { active = false; };
   }, [attempt]);
 
-  const categories = Array.from(new Set(vendors.map((vendor) => vendor.category))).sort();
+  const categories = Array.from(new Set(vendors.flatMap((vendor) => [vendor.category, ...(vendor.category_aliases ?? [])]))).sort();
   const query = search.trim().toLowerCase();
   const visibleVendors = vendors.filter((vendor) => {
-    const text = `${vendor.business_name} ${vendor.category} ${vendor.location ?? ""} ${vendor.bio ?? ""}`.toLowerCase();
-    return (!query || text.includes(query)) && (!category || vendor.category === category);
+    const text = `${vendor.business_name} ${vendor.category} ${vendor.location ?? ""} ${vendor.bio ?? ""} ${(vendor.category_aliases ?? []).join(" ")} ${(vendor.search_keywords ?? []).join(" ")}`.toLowerCase();
+    return (!query || text.includes(query)) && (!category || vendor.category === category || vendor.category_aliases?.includes(category));
   });
 
   return (

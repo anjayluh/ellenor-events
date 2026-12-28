@@ -970,6 +970,7 @@ ul.weddingDetails { list-style: none; }
 .vendorProfileCopy { display: grid; gap: 10px; }
 .vendorProfileCopy :is(h1, p) { margin: 0; }
 .vendorProfileCover { aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; position: relative; }
+.providerImageDisclosure { position: absolute; bottom: 8px; left: 8px; padding: 4px 8px; border-radius: 6px; background: #302638; color: #fff; font-size: 0.75rem; }
 .vendorProfileIntro .profileStats span { background: var(--card); border-color: var(--border); color: var(--muted); }
 .vendorProfileIntro .profileStats strong { color: var(--purple); }
 .vendorContactSection { align-items: start; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
