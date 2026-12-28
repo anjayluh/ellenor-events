@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { apiGet } from "../lib/api";
+import { ApiError, apiGet } from "../lib/api";
 import { formatDate } from "../lib/customer-display";
 import { formatFunctionTime, type EventFunction } from "../lib/event-functions";
 import type { BudgetItemSummary, CommunicationSummary, DocumentSummary, Meeting, MeetingSummary, Project, ProjectRole, TimelineSummary } from "../lib/types";
@@ -49,10 +49,11 @@ const emptyOverviewData: EventOverviewData = {
   vendors: []
 };
 
-async function safeGet<T>(path: string, fallback: T): Promise<T> {
+async function safeGet<T>(path: string, fallback: T, onFailure: () => void): Promise<T> {
   try {
     return await apiGet<T>(path);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof ApiError && [402, 403].includes(error.status))) onFailure();
     return fallback;
   }
 }
@@ -81,6 +82,8 @@ export function EventDashboard({ project }: { project: Project }) {
   const currentProject = project;
   const [overviewData, setOverviewData] = useState<EventOverviewData>(emptyOverviewData);
   const [overviewProjectId, setOverviewProjectId] = useState<string | null>(null);
+  const [failedPaths, setFailedPaths] = useState<string[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const role = currentProject.role ?? "FAMILY_VIEWER";
   const visibility = currentProject.budget_visibility_mode ?? "NO_ACCESS";
   const permissions = currentProject.permissions ?? [];
@@ -96,22 +99,25 @@ export function EventDashboard({ project }: { project: Project }) {
     let isMounted = true;
     const projectId = currentProject.id;
     async function loadOverview() {
+      const failures = new Set<string>();
+      const get = <T,>(path: string, fallback: T) => safeGet(path, fallback, () => failures.add(path));
       const [budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors, functions] = await Promise.all([
-        safeGet<BudgetItemSummary | null>(`/projects/${projectId}/budget/summary`, null),
-        safeGet<GuestInviteSummary | null>(`/projects/${projectId}/guests/summary`, null),
-        safeGet<InviteAnalytics | null>(`/invites/projects/${projectId}/analytics`, null),
-        safeGet<TaskSummary | null>(`/projects/${projectId}/tasks/summary`, null),
-        safeGet<TimelineSummary | null>(`/projects/${projectId}/timeline/summary`, null),
-        safeGet<CommunicationSummary | null>(`/projects/${projectId}/communications/summary`, null),
-        safeGet<DocumentSummary | null>(`/projects/${projectId}/documents/summary`, null),
-        safeGet<Meeting[]>(`/projects/${projectId}/meetings`, []),
-        safeGet<MeetingSummary | null>(`/projects/${projectId}/meetings/summary`, null),
-        safeGet<Member[]>(`/projects/${projectId}/members`, []),
-        safeGet<Task[]>(`/projects/${projectId}/tasks`, []),
-        safeGet<Vendor[]>(`/projects/${projectId}/vendors`, []),
-        safeGet<EventFunction[] | null>(`/projects/${projectId}/functions`, null),
+        get<BudgetItemSummary | null>(`/projects/${projectId}/budget/summary`, null),
+        get<GuestInviteSummary | null>(`/projects/${projectId}/guests/summary`, null),
+        get<InviteAnalytics | null>(`/invites/projects/${projectId}/analytics`, null),
+        get<TaskSummary | null>(`/projects/${projectId}/tasks/summary`, null),
+        get<TimelineSummary | null>(`/projects/${projectId}/timeline/summary`, null),
+        get<CommunicationSummary | null>(`/projects/${projectId}/communications/summary`, null),
+        get<DocumentSummary | null>(`/projects/${projectId}/documents/summary`, null),
+        get<Meeting[]>(`/projects/${projectId}/meetings`, []),
+        get<MeetingSummary | null>(`/projects/${projectId}/meetings/summary`, null),
+        get<Member[]>(`/projects/${projectId}/members`, []),
+        get<Task[]>(`/projects/${projectId}/tasks`, []),
+        get<Vendor[]>(`/projects/${projectId}/vendors`, []),
+        get<EventFunction[] | null>(`/projects/${projectId}/functions`, null),
       ]);
       if (isMounted) {
+        setFailedPaths([...failures]);
         setOverviewData({ budget, guestSummary, inviteAnalytics, taskSummary, timelineSummary, communicationSummary, documentSummary, meetings, meetingSummary, members, tasks, vendors, functions });
         setOverviewProjectId(projectId);
       }
@@ -120,7 +126,7 @@ export function EventDashboard({ project }: { project: Project }) {
     return () => {
       isMounted = false;
     };
-  }, [currentProject.id]);
+  }, [currentProject.id, attempt]);
 
   const upcomingMeetings = useMemo(() => overviewData.meetings.filter((meeting) => new Date(meeting.start_at ?? meeting.scheduled_time).getTime() >= Date.now()).slice(0, 3), [overviewData.meetings]);
   const overdueTasks = overviewData.tasks.filter(isOverdue);
@@ -189,6 +195,10 @@ export function EventDashboard({ project }: { project: Project }) {
         </div>
       </section>
 
+      {failedPaths.length ? <div className="panel" role="alert">
+        <p>Some event information could not be loaded. The figures may be incomplete.</p>
+        <button className="secondaryButton" onClick={() => { setOverviewProjectId(null); setAttempt((value) => value + 1); }}>Retry loading</button>
+      </div> : null}
       <section className="grid fourColumns eventMetricGrid" id="overview">
         <article className="metric eventMetric">
           <span>Guests</span>
@@ -197,12 +207,12 @@ export function EventDashboard({ project }: { project: Project }) {
         </article>
         <article className="metric eventMetric">
           <span>Vendors</span>
-          <strong>{overviewData.vendors.length}</strong>
-          <p>{overviewData.vendors.length ? `${confirmedVendors.length} confirmed · ${vendorsNeedingDecision.length} needing attention` : "Vendor options will appear once added."}</p>
+          <strong>{failedPaths.includes(`/projects/${currentProject.id}/vendors`) ? "—" : overviewData.vendors.length}</strong>
+          <p>{failedPaths.includes(`/projects/${currentProject.id}/vendors`) ? "Unavailable right now." : overviewData.vendors.length ? `${confirmedVendors.length} confirmed · ${vendorsNeedingDecision.length} needing attention` : "Vendor options will appear once added."}</p>
         </article>
         <article className="metric eventMetric">
           <span>Tasks</span>
-          <strong>{overviewData.tasks.length}</strong>
+          <strong>{failedPaths.includes(`/projects/${currentProject.id}/tasks`) ? "—" : overviewData.tasks.length}</strong>
           <p>{overviewData.taskSummary ? `${overviewData.taskSummary.in_progress} in progress · ${overviewData.taskSummary.overdue} overdue` : "Planning tasks will appear once added."}</p>
         </article>
         <article className="metric eventMetric">
