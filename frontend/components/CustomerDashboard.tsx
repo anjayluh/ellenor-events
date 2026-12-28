@@ -101,7 +101,7 @@ export function CustomerDashboard() {
               <Link className="secondaryButton" href="/login">Sign in</Link>
             </div>
           </div>
-          <Image className="weddingHeroArt" src="/assets/ellenor-wedding-setup.webp" width={1536} height={1024} sizes="(max-width: 767px) 90vw, 480px" alt="Editorial image of a Ugandan wedding team preparing a floral ceremony aisle" priority />
+          <Image className="weddingHeroArt" src="/assets/ellenor-wedding-setup.webp" width={1536} height={1024} alt="Editorial image of a Ugandan wedding team preparing a floral ceremony aisle" unoptimized priority />
           <a className="weddingExplore" href="#how-it-works">Explore how it works <span aria-hidden="true">↓</span></a>
         </section>
         <section className="planningJourney" id="how-it-works">
