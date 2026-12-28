@@ -1150,3 +1150,14 @@ section.grid.twoColumns > :only-child { grid-column: 1 / -1; }
   :is(.tableActions, .compactButtons, .communicationList .buttonRow) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   :is(.tableActions, .compactButtons, .communicationList .buttonRow) > :is(button, a) { width: 100%; min-width: 0; padding-inline: 8px; }
 }
+
+.budgetCategoryList { display: grid; margin-top: 16px; }
+.budgetCategoryList > div { align-items: center; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; padding: 12px 0; }
+.budgetCategoryList > div > span { display: flex; flex-wrap: wrap; gap: 12px; }
+.budgetFilters { display: grid; gap: 12px; margin-block: 20px; }
+.budgetFilterDetails > summary { color: var(--purple); cursor: pointer; font-weight: 650; }
+.budgetFilterDetails .filterGrid { margin-block: 12px 0; }
+.budgetCompose .panel { width: 100%; }
+.eventSwitcherHeader .eventDetailsLink { align-self: end; min-height: 46px; }
+.eventSwitcherHeader .eventScopeHint { margin-top: 4px; }
+.eventMetric strong, .metricMoney { overflow-wrap: anywhere; }

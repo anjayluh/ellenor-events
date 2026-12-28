@@ -390,13 +390,13 @@ export function BudgetTableClientPage() {
             </form>
             </details>
           ) : <p>You can view budget categories, but editing is not enabled for your event role.</p>}
-          <div className="planningAreaList">
+          <div className="budgetCategoryList">
             {categories.map((category) => (
-              <span className="badge softBadge" key={category.id}>
-                {category.name}
-                {canManage ? <button className="inlineLinkButton" type="button" onClick={() => startEditCategory(category)}>Edit</button> : null}
-                {canManage ? <button className="inlineLinkButton dangerText" type="button" onClick={() => void deleteCategory(category.id)}>Delete</button> : null}
-              </span>
+              <div key={category.id}>
+                <strong>{category.name}</strong>
+                <span>{canManage ? <button className="inlineLinkButton" type="button" onClick={() => startEditCategory(category)}>Edit</button> : null}
+                {canManage ? <button className="inlineLinkButton dangerText" type="button" onClick={() => void deleteCategory(category.id)}>Delete</button> : null}</span>
+              </div>
             ))}
             {!categories.length ? <span className="helperText">No saved categories yet. You can still use common event categories or add your own.</span> : null}
           </div>
@@ -447,14 +447,19 @@ export function BudgetTableClientPage() {
           <div><p className="eyebrow">Budget register</p><h2>Cost items</h2></div>
           <div className="buttonRow"><button className="ghostButton" data-icon="↺" type="button" onClick={() => setFilters(emptyFilters)}>Clear filters</button></div>
         </div>
-        <div className="filterGrid">
+        <div className="budgetFilters">
           <label className="formField">Search<input value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Search item, category, notes" /></label>
+          <details className="budgetFilterDetails" open={Boolean(filters.category || filters.function_id || filters.status || filters.payment_filter || filters.vendor_id || filters.overdue) || undefined}>
+            <summary>More filters</summary>
+            <div className="filterGrid">
           <FunctionScopeSelect filter options={functionOptions} value={filters.function_id} onChange={(value) => setFilters((current) => ({ ...current, function_id: value }))} />
           <label className="formField">Category<select value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}><option value="">All categories</option>{categoryNames.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
           <label className="formField">Status<select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}><option value="">All statuses</option>{budgetStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
           <label className="formField">Payment<select value={filters.payment_filter} onChange={(event) => setFilters((current) => ({ ...current, payment_filter: event.target.value }))}><option value="">All payments</option><option value="paid">Paid</option><option value="unpaid">Unpaid balance</option></select></label>
           <label className="formField">Vendor<select value={filters.vendor_id} onChange={(event) => setFilters((current) => ({ ...current, vendor_id: event.target.value }))}><option value="">All vendors</option>{vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
           <label className="formField checkboxField"><input checked={filters.overdue} onChange={(event) => setFilters((current) => ({ ...current, overdue: event.target.checked }))} type="checkbox" /> Overdue only</label>
+            </div>
+          </details>
         </div>
         <div className="tableScroller">
           <table className="dataTable">
