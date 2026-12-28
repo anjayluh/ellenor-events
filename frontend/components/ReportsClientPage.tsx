@@ -72,7 +72,7 @@ export function ReportsClientPage() {
     {summary ? <>
       <section className="grid fourColumns">
         <article className="metric"><span>Guests</span><strong>{summary.guests?.total ?? "—"}</strong><p>{summary.guests ? `${summary.guests.attending} attending · ${summary.guests.pending} pending` : "Not visible for this role"}</p></article>
-        <article className="metric"><span>Budget</span><strong>{summary.budget ? money(summary.budget.total_planned) : "—"}</strong><p>{summary.budget ? `${money(summary.budget.total_paid)} paid · ${money(summary.budget.total_outstanding)} outstanding` : "Not visible for this role"}</p></article>
+        <article className="metric"><span>Budget</span><strong className="metricMoney">{summary.budget ? money(summary.budget.total_planned) : "—"}</strong><p>{summary.budget ? `${money(summary.budget.total_paid)} paid · ${money(summary.budget.total_outstanding)} outstanding` : "Not visible for this role"}</p></article>
         <article className="metric"><span>Vendors</span><strong>{summary.vendors?.total ?? "—"}</strong><p>{summary.vendors ? `${summary.vendors.confirmed} confirmed · ${summary.vendors.needs_attention} to review` : "No vendor summary yet"}</p></article>
         <article className="metric"><span>Tasks</span><strong>{summary.tasks?.total ?? "—"}</strong><p>{summary.tasks ? `${summary.tasks.completed} complete · ${summary.tasks.overdue} overdue` : "No task summary yet"}</p></article>
       </section>

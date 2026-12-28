@@ -7,6 +7,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from "../lib/api";
 import { getSessionUser } from "../lib/session";
 import type { CatalogPackage, CustomerSubscription, PaymentTransaction } from "../lib/types";
 import { StateBlock } from "./StateBlock";
+import { PageHeading } from "./PageHeading";
 
 type AdminUser = { id: string; name?: string | null; email?: string | null; phone?: string | null; account_type: string; status: string; created_at: string };
 type Staff = { id: string; user_id: string; email?: string | null; name?: string | null; role: string; permissions: string[]; status: string };
@@ -149,11 +150,7 @@ export function AdminClientPage() {
 
   return (
     <section className="stack adminWorkspace">
-      <article className="hero compact">
-        <p className="eyebrow">Ellenor Admin</p>
-        <h1>Platform operations</h1>
-        <p>You are signed in as {me.email ?? me.user_id}. Role: {me.role.replaceAll("_", " ")}.</p>
-      </article>
+      <PageHeading eyebrow="Ellenor Admin" title="Platform operations" description={`Signed in as ${me.email ?? me.user_id}. Role: ${me.role.replaceAll("_", " ")}.`} />
       {me.permissions.includes("admin.vendors.view") ? <AdminSupplierReview canManage={me.permissions.includes("admin.vendors.manage")} /> : null}
       <section className="grid twoColumns">
         <article className="panel actionPanel">

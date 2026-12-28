@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ApiError, apiGet } from "./api";
 import { getActiveProjectId, setActiveProjectId, subscribeToActiveProjectChanges } from "./active-project";
-import { cacheProjects, getCachedProjects } from "./project-cache";
+import { cacheProjects } from "./project-cache";
 import { getAccessToken, subscribeToAuthChanges } from "./session";
 import type { Project } from "./types";
 
@@ -19,19 +19,9 @@ function getQueryProjectId() {
 
 export function useActiveProject() {
   const pathname = usePathname();
-  const [projects, setProjects] = useState<Project[]>(() => getCachedProjects());
-  const [project, setProject] = useState<Project | null>(() => {
-    const cachedProjects = getCachedProjects();
-    const preferredProjectId = getQueryProjectId() || getActiveProjectId();
-    return preferredProjectId ? cachedProjects.find((item) => item.id === preferredProjectId) ?? null : null;
-  });
-  const [state, setState] = useState<ActiveProjectState>(() => {
-    const cachedProjects = getCachedProjects();
-    if (cachedProjects.length === 0) return "loading";
-    const preferredProjectId = getQueryProjectId() || getActiveProjectId();
-    if (!preferredProjectId && cachedProjects.length === 1) return "ready";
-    return preferredProjectId && cachedProjects.some((item) => item.id === preferredProjectId) ? "ready" : "selection_required";
-  });
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
+  const [state, setState] = useState<ActiveProjectState>("loading");
   const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
@@ -54,12 +44,10 @@ export function useActiveProject() {
       const selectedProject = preferredProjectId ? nextProjects.find((item) => item.id === preferredProjectId) ?? null : null;
 
       if (selectedProject) {
-        setActiveProjectId(selectedProject.id);
         setProject(selectedProject);
         setMessage("");
         setState("ready");
       } else if (nextProjects.length === 1 && !preferredProjectId) {
-        setActiveProjectId(nextProjects[0].id);
         setProject(nextProjects[0]);
         setMessage("");
         setState("ready");

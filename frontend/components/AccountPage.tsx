@@ -8,16 +8,23 @@ import { activeSubscription, customerStatusLabel, formatAmount, formatBillingInt
 import { clearSession, getSessionUser } from "../lib/session";
 import type { AuthMessage, AuthUser, BillingOverview } from "../lib/types";
 import { StateBlock } from "./StateBlock";
+import { PageHeading } from "./PageHeading";
 
 export function AccountPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [notice, setNotice] = useState("");
   const [processing, setProcessing] = useState(false);
   const [billing, setBilling] = useState<BillingOverview | null>(null);
+  const [billingState, setBillingState] = useState<"loading" | "ready" | "error">("loading");
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
     setUser(getSessionUser());
-    void apiGet<BillingOverview>("/billing/subscription").then(setBilling).catch(() => setBilling(null));
+    setInitialized(true);
+    void apiGet<BillingOverview>("/billing/subscription").then((result) => {
+      setBilling(result);
+      setBillingState("ready");
+    }).catch(() => setBillingState("error"));
   }, []);
 
   async function closeAccount() {
@@ -34,15 +41,12 @@ export function AccountPage() {
     }
   }
 
+  if (!initialized) return <StateBlock title="Loading your account" message="Preparing your account details." />;
   if (!user) return <StateBlock title="Sign in to manage your account" message="Your account details are private. Sign in to continue." action={{ href: "/login", label: "Sign in" }} />;
 
   return (
     <section className="stack">
-      <article className="hero compact">
-        <p className="eyebrow">Your account</p>
-        <h1>Account details</h1>
-        <p>Keep your sign-in details and Ellenor Events workspace access in one place.</p>
-      </article>
+      <PageHeading eyebrow="Your account" title="Account details" description="Keep your sign-in details and Ellenor Events workspace access in one place." />
       <article className="panel actionPanel">
         <p className="eyebrow">Profile</p>
         <h2>{user.name ?? "Ellenor Events account"}</h2>
@@ -53,11 +57,11 @@ export function AccountPage() {
         <div className="sectionHeader">
           <div>
             <p className="eyebrow">Access</p>
-            <h2>{billing?.access_mode === "EARLY_ACCESS" || billing?.billing_mode === "disabled" ? "Early Access" : activeSubscription(billing?.subscriptions ?? [])?.package_name ?? "No active package"}</h2>
+            <h2>{billingState === "loading" ? "Loading access" : billingState === "error" ? "Access unavailable" : billing?.access_mode === "EARLY_ACCESS" || billing?.billing_mode === "disabled" ? "Early Access" : activeSubscription(billing?.subscriptions ?? [])?.package_name ?? "No active package"}</h2>
           </div>
           {billing?.billing_enabled ? <Link className="ghostButton" href="/billing">Open billing</Link> : null}
         </div>
-        {activeSubscription(billing?.subscriptions ?? []) ? (
+        {billingState === "loading" ? <p className="helperText" role="status">Checking your current access.</p> : billingState === "error" ? <p className="helperText" role="alert">We couldn’t load your access details. Refresh to try again.</p> : activeSubscription(billing?.subscriptions ?? []) ? (
           <>
             <p className="statusLine">{customerStatusLabel(subscriptionLifecycleStatus(activeSubscription(billing?.subscriptions ?? []) ?? { status: "PENDING" }))}</p>
             <p>{formatAmount(activeSubscription(billing?.subscriptions ?? [])?.amount_minor ?? 0, activeSubscription(billing?.subscriptions ?? [])?.currency ?? "UGX")} / {formatBillingInterval(activeSubscription(billing?.subscriptions ?? [])?.billing_interval ?? "MONTHLY")}</p>

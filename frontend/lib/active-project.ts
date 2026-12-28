@@ -22,10 +22,15 @@ export function clearActiveProjectId() {
 
 export function subscribeToActiveProjectChanges(callback: () => void) {
   if (typeof window === "undefined") return () => undefined;
+  const onStorage = (event: StorageEvent) => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("project") || /^\/events\/[a-f0-9-]{36}(?:\/|$)/i.test(url.pathname)) return;
+    if (!event.key || event.key === ACTIVE_PROJECT_KEY) callback();
+  };
   window.addEventListener(ACTIVE_PROJECT_EVENT, callback);
-  window.addEventListener("storage", callback);
+  window.addEventListener("storage", onStorage);
   return () => {
     window.removeEventListener(ACTIVE_PROJECT_EVENT, callback);
-    window.removeEventListener("storage", callback);
+    window.removeEventListener("storage", onStorage);
   };
 }

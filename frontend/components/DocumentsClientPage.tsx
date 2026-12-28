@@ -7,6 +7,7 @@ import { useActiveProject } from "../lib/useActiveProject";
 import type { DocumentCategory, DocumentSummary, ProjectDocument, ProjectRole } from "../lib/types";
 import { ActiveEventSwitcher } from "./ActiveEventSwitcher";
 import { StateBlock } from "./StateBlock";
+import { PageHeading } from "./PageHeading";
 
 const categories: Array<{ value: DocumentCategory; label: string }> = [
   { value: "INVITATION", label: "Invitation" },
@@ -164,10 +165,7 @@ export function DocumentsClientPage() {
 
   return (
     <>
-      <section className="hero compact">
-        <p className="eyebrow">Event files</p>
-        <div className="sectionHeaderRow"><div><h1>Documents &amp; Files</h1><p>Keep the agreements, invitations, receipts, and planning files for {project.title} together.</p></div>{canManage ? <a className="primaryButton" href="#upload-document" data-icon="+">Upload file</a> : null}</div>
-      </section>
+      <PageHeading eyebrow="Event files" title="Documents & Files" description={`Keep the agreements, invitations, receipts, and planning files for ${project.title} together.`} actions={canManage ? <a className="primaryButton" href="#upload-document" data-icon="+">Upload file</a> : undefined} />
 
       <section className="grid fourColumns eventMetricGrid">
         <article className="metric eventMetric"><span>Active files</span><strong>{summary?.active ?? "—"}</strong><p>Available to your event team.</p></article>

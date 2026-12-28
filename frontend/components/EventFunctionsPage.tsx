@@ -8,6 +8,7 @@ import { formatFunctionTime, type EventFunction } from "../lib/event-functions";
 import type { Project } from "../lib/types";
 import { useActiveProject } from "../lib/useActiveProject";
 import { EventWorkspaceGuard } from "./EventWorkspaceGuard";
+import { PageHeading } from "./PageHeading";
 
 type FunctionDraft = Omit<EventFunction, "id">;
 type Attendance = "NOT_RECORDED" | "ATTENDED" | "ABSENT";
@@ -209,14 +210,10 @@ function FunctionWorkspace({ project }: { project: Project }) {
   const active = items?.find((item) => item.id === selected);
   return (
     <>
-      <section className="hero compact">
-        <p className="eyebrow">{project.title}</p><h1>Event functions</h1>
-        <p>Keep your introduction, ceremony, reception and other celebrations together in one event.</p>
-        <div className="buttonRow">
+      <PageHeading eyebrow={project.title} title="Event functions" description="Keep your introduction, ceremony, reception and other celebrations together in one event." actions={<>
           {canEdit ? <button className="primaryButton" type="button" onClick={() => { setDraft({ ...emptyDraft, position: (items?.length ?? 0) * 10 }); setEditing(""); }}>Add function</button> : null}
           <Link className="secondaryButton" href={`/events/${project.id}`}>Event overview</Link>
-        </div>
-      </section>
+      </>} />
       {error ? <section className="panel"><p role="alert">{error}</p><button type="button" className="secondaryButton" onClick={() => void load()}>Reload functions</button></section> : null}
       {notice ? <p role="status">{notice}</p> : null}
       {editing !== null && canEdit ? <form className="panel stack" onSubmit={(event) => void save(event)}>

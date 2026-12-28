@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeading } from "./PageHeading";
+
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { apiPatch, apiPost } from "../lib/api";
@@ -44,7 +46,7 @@ export function EventSettings({ project }: { project: Project }) {
 
   return <div className="stack">
     <Link className="ghostButton" href={`/events/${current.id}`}>← Back to event overview</Link>
-    <header><p className="eyebrow">Event workspace</p><h1>Event settings</h1><p>Update the details your planning team sees.</p></header>
+    <PageHeading eyebrow="Event workspace" title="Event settings" description="Update the details your planning team sees." />
     <section className="panel actionPanel">
       <h2>Event details</h2>
       {canEdit ? <form className="stack" onSubmit={save}>

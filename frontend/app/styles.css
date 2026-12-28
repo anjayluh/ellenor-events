@@ -1224,3 +1224,162 @@ section.grid.twoColumns > :only-child { grid-column: 1 / -1; }
 .meetingWorkspaceGrid > .stack > .buttonRow {
   gap: 8px;
 }
+
+.appFrame .main .grid {
+  align-items: start;
+}
+.appFrame .main .fourColumns {
+  align-items: stretch;
+}
+.appFrame .main .panel {
+  align-self: start;
+}
+.appFrame .main .fourColumns > .metric {
+  align-self: stretch;
+}
+.appFrame .main .stack > .panel + .panel,
+.appFrame .main .stack > .grid + .panel,
+.appFrame .main .stack > .panel + .grid {
+  margin-top: 0;
+}
+.appFrame .main .sectionHeaderRow {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.appFrame .main .formGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.appFrame .main .panel {
+  gap: 12px;
+}
+.appFrame .main .panel > :is(h2, h3, h4, p),
+.appFrame .main .metric > p {
+  margin: 0;
+}
+.appFrame .main .panel > :is(a, button) {
+  align-self: flex-start;
+}
+.appFrame .main .metric {
+  gap: 8px;
+}
+.appFrame .main .eventSwitcher {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+.appFrame .main .eventSwitcher + .grid {
+  margin-top: 24px;
+}
+.appFrame .main :is(.panel, .stack) > .grid {
+  margin-top: 0;
+}
+.appFrame .main .panel .stack > :is(h2, h3, h4, p) {
+  margin: 0;
+}
+.appFrame .main .metric strong {
+  margin-top: 0;
+}
+.appFrame .main .summaryCard {
+  gap: 8px;
+}
+.appFrame .main .summaryCard strong {
+  color: var(--purple);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.55rem, 15cqw, 2rem);
+  line-height: 1.2;
+}
+.appFrame .main :is(.timelineContent, .panel, .stack) > .buttonRow {
+  margin-top: 0;
+}
+.appFrame .main .timelineContent > p,
+.appFrame .main .sectionHeaderRow > div > :is(h2, h3, p) {
+  margin: 0;
+}
+.appFrame .main .sectionHeaderRow > div {
+  min-width: 0;
+}
+.appFrame .main .timelineContent .sectionHeaderRow > div {
+  display: grid;
+  gap: 4px;
+}
+.appFrame .main .stack > :is(a, button):not(.eventCard) {
+  justify-self: start;
+}
+.appFrame .main form.buttonRow {
+  align-items: end;
+}
+.appFrame .main form.buttonRow > .formField {
+  flex: 1 1 15rem;
+}
+@media (max-width: 620px) {
+  .appFrame .main form.buttonRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .appFrame .main form.buttonRow > :is(button, a) {
+    justify-self: start;
+  }
+  .appFrame .main .inlineForm {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .appFrame .main .inlineForm > :is(input, select, textarea) {
+    width: 100%;
+  }
+  .appFrame .main .inlineForm > button {
+    justify-self: start;
+  }
+  .appFrame .main .buttonRow:not(.tableActions):not(.compactButtons) {
+    align-items: center;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .appFrame .main .buttonRow:not(.tableActions):not(.compactButtons) > :is(a, button) {
+    text-align: center;
+    width: auto;
+  }
+}
+
+.appFrame .main > :is(.panel, .grid, .stack) + :is(.panel, .grid, .stack) {
+  margin-top: clamp(20px, 1.8vw, 28px);
+}
+.appFrame .main .grid.twoColumns,
+.appFrame .main .grid.twoColumns.compactGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.appFrame .main .grid.twoColumns:has(> .actionPanel) {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.appFrame .main .panel .stack {
+  gap: 16px;
+}
+.appFrame .main > .stack {
+  gap: clamp(20px, 1.8vw, 28px);
+}
+.appFrame .main > .stack > :is(.pageHeading, .grid) {
+  margin-top: 0;
+}
+.appFrame .main > .stack > .pageHeading {
+  margin-bottom: 0;
+}
+.appFrame .main .grid.timelineOverviewGrid {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+}
+.appFrame .main .grid:has(> .resourceCard + .resourceCard) > .resourceCard {
+  align-self: stretch;
+}
+.appFrame .main .cardTitleRow > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .appFrame .main .grid.timelineOverviewGrid,
+  .appFrame .main .grid.twoColumns,
+  .appFrame .main .grid.twoColumns.compactGrid,
+  .appFrame .main .grid.twoColumns:has(> .actionPanel) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

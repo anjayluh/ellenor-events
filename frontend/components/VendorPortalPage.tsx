@@ -6,6 +6,7 @@ import { getSessionUser } from "../lib/session";
 import { FormEvent, useEffect, useState } from "react";
 import { apiDelete, apiDownload, apiGet, apiPost, apiPut } from "../lib/api";
 import { StateBlock } from "./StateBlock";
+import { PageHeading } from "./PageHeading";
 import { ProviderImage } from "./ProviderImage";
 
 type VendorProfile = { user_id: string; business_name: string; category: string; contact_email?: string | null; contact_phone?: string | null; location?: string | null; bio?: string | null; payment_details?: string | null; status: string };
@@ -206,7 +207,7 @@ export function VendorPortalPage() {
 
   return (
     <section className="stack">
-      <article className="hero compact"><p className="eyebrow">Vendor workspace</p><h1>Manage your service profile</h1><p>Update your business, showcase your work and manage event bookings.</p></article>
+      <PageHeading eyebrow="Vendor workspace" title="Manage your service profile" description="Update your business, showcase your work and manage event bookings." />
       {profile ? <ProviderQuotes /> : null}
       <section className="grid twoColumns">
         <article className="panel actionPanel">

@@ -7,6 +7,7 @@ import { apiGet } from "../lib/api";
 import { activeSubscription, customerStatusLabel, entitlementName, formatAmount, formatBillingInterval, formatDate, sortEntitlementKeys, subscriptionEntitlementQuantity, subscriptionIsWriteActive, subscriptionLifecycleStatus } from "../lib/customer-display";
 import type { BillingOverview, CheckoutStatus } from "../lib/types";
 import { StateBlock } from "./StateBlock";
+import { PageHeading } from "./PageHeading";
 
 export function BillingClientPage() {
   const searchParams = useSearchParams();
@@ -89,11 +90,7 @@ export function BillingClientPage() {
         {!checkoutStatus.verified && checkoutStatus.payment_status !== "FAILED" && checkoutStatus.payment_status !== "CANCELLED" ? <p className="helperText">We will not grant paid access until the provider confirms the payment. You can safely refresh this page.</p> : null}
         {checkoutStatus.verified ? <Link className="primaryButton" href="/">Continue to your dashboard</Link> : null}
       </article> : null}
-      <section className="hero compact">
-        <p className="eyebrow">Billing</p>
-        <h1>Your Ellenor Events access</h1>
-        <p>Review your current package, access source, renewal or expiry date, and recent payment attempts.</p>
-      </section>
+      <PageHeading eyebrow="Billing" title="Your Ellenor Events access" description="Review your current package, access source, renewal or expiry date, and recent payment attempts." />
       <section className="grid twoColumns">
         <article className="panel dashboardCard">
           <p className="eyebrow">Current Subscription</p>

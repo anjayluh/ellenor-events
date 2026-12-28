@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ApiError, apiGet } from "../lib/api";
 import { Icon } from "./Icon";
 import { ProviderImage } from "./ProviderImage";
+import { PageHeading } from "./PageHeading";
 
 type VendorProfile = {
   user_id: string;
@@ -44,11 +45,7 @@ export function VendorMarketplacePage() {
 
   return (
     <section className="stack vendorDirectory">
-      <header className="directoryIntro">
-        <p className="eyebrow">Ellenor Events · Vendors</p>
-        <h1>Find your service providers</h1>
-        <p>Explore local businesses for your celebration. Open a profile to see services, prices and work before making an enquiry.</p>
-      </header>
+      <PageHeading eyebrow="Ellenor Events · Vendors" title="Find your service providers" description="Explore local businesses for your celebration. Open a profile to see services, prices and work before making an enquiry." />
       <section className="directoryFilters" aria-label="Search vendors">
         <label className="formField"><span>Search vendors</span><span className="searchControl"><Icon name="search" size={19} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, service or location" /></span></label>
         <label className="formField"><span>Service category</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>

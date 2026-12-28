@@ -13,6 +13,7 @@ import { EventCard } from "./EventCard";
 import { ProjectOnboardingForm } from "./ProjectOnboardingForm";
 import { StateBlock } from "./StateBlock";
 import { PlanningIllustration } from "./PlanningIllustration";
+import { PageHeading } from "./PageHeading";
 
 type DashboardData = {
   accounts: CustomerAccountOverview[];
@@ -126,17 +127,12 @@ export function CustomerDashboard() {
 
   return (
     <section className="stack dashboardStack">
-      <section className="hero compact customerHero">
-        <div>
-          <p className="eyebrow">Your planning space</p>
-          <h1>{account ? account.account.name : "Your Ellenor Events workspace"}</h1>
-          <p>Welcome, {user?.name ?? "to your Ellenor Events account"}. Everything you are planning lives here.</p>
-        </div>
-        <div className={`summaryPill ${tone}`}>
+      <PageHeading eyebrow="Your planning space" title={account ? account.account.name : "Your Ellenor Events workspace"}
+        description={`Welcome, ${user?.name ?? "to your Ellenor Events account"}. Everything you are planning lives here.`}
+        actions={<div className={`summaryPill ${tone}`}>
           <span>{isEarlyAccess ? "Access" : subscription && subscriptionIsWriteActive(subscription) ? "Active package" : "Access"}</span>
           <strong>{isEarlyAccess ? "Early Access" : subscription?.package_name ?? "No active package"}</strong>
-        </div>
-      </section>
+        </div>} />
 
       <section className="grid dashboardLeadGrid" id="events">
         <article className="panel actionPanel dashboardEventsPanel">
