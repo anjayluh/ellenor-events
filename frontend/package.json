@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:workspace": "bash ../scripts/dev-workspace.sh",
     "dev:clean": "rm -rf .next && next dev",
     "clean": "rm -rf .next",
     "build": "next build",
