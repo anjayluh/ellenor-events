@@ -1,7 +1,7 @@
 from datetime import date
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.common import EventType
 
@@ -14,9 +14,17 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    title: str | None = None
+    type: EventType | None = None
+    title: str | None = Field(default=None, min_length=4)
     event_date: date | None = None
     partner_user_id: UUID | None = None
+
+    @field_validator("type", "title")
+    @classmethod
+    def reject_null_required_fields(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be empty")
+        return value
 
 
 class ProjectRead(ProjectCreate):

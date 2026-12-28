@@ -6,7 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentUser, get_current_user
-from app.core.permissions import GUEST_INVITES_MANAGE_PERMISSION, PROJECT_ADMIN_ROLES, ProjectRole, normalize_permissions, require_permission
+from app.core.permissions import GUEST_INVITES_MANAGE_PERMISSION, PROJECT_ADMIN_ROLES, PROJECT_OWNER_ROLES, ProjectRole, normalize_permissions, require_permission, require_role
 from app.db.session import get_db
 from app.models.invite import Invite
 from app.models.project_member import ProjectMember
@@ -69,7 +69,9 @@ def serialize_invite(invite: Invite) -> InviteRead:
 
 @router.post("", response_model=InviteRead)
 def create_invite(payload: InviteCreate, current_user: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
-    require_invite_permission(payload.project_id, current_user, db, write=True)
+    membership = require_invite_permission(payload.project_id, current_user, db, write=True)
+    if payload.role_assigned == ProjectRole.PARTNER:
+        require_role(ProjectRole(membership.role), PROJECT_OWNER_ROLES)
     token = generate_invite_token()
     invite = Invite(
         project_id=payload.project_id,

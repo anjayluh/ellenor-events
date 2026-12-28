@@ -136,6 +136,8 @@ def get_project(project_id: UUID, membership=Depends(get_project_membership), db
 def update_project(project_id: UUID, payload: ProjectUpdate, membership=Depends(get_project_membership), db: Session = Depends(get_db)):
     require_role(membership_role(membership), PROJECT_ADMIN_ROLES)
     project = get_project_or_404(db, project_id)
+    if payload.type is not None and "linked" in (str(project.type), str(payload.type)) and str(project.type) != str(payload.type):
+        raise HTTPException(status_code=422, detail="Linked event types cannot be changed")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(project, field, value)
     write_audit_log(db, "project.updated", actor_user_id=membership.user_id, project_id=project_id)

@@ -733,6 +733,11 @@ export function InvitesClientPage() {
   const [processing, setProcessing] = useState<string | null>(null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
+  useEffect(() => {
+    if (["OWNER", "PARTNER"].includes(project?.role ?? "") && new URLSearchParams(window.location.search).get("role") === "PARTNER") setRole("PARTNER");
+    else setRole("COMMITTEE_MEMBER");
+  }, [project?.role]);
+
   async function loadInvites(activeProject: Project) {
     setInvites(await apiGet<Invite[]>(`/invites/projects/${activeProject.id}`));
   }
@@ -808,7 +813,7 @@ export function InvitesClientPage() {
               <label className="formField">
                 Event role
                 <select value={role} onChange={(event) => setRole(event.target.value as ProjectRole)}>
-                  <option value="PARTNER">Partner</option>
+                  {["OWNER", "PARTNER"].includes(project?.role ?? "") ? <option value="PARTNER">Partner</option> : null}
                   <option value="COMMITTEE_CHAIR">Committee chair</option>
                   <option value="COMMITTEE_MEMBER">Committee member</option>
                   <option value="FAMILY_VIEWER">Family viewer</option>

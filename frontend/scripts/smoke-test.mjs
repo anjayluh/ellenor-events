@@ -115,8 +115,12 @@ assert.match(activeEventSwitcher, /href=\{`\/events\/\$\{activeProjectId\}`\}/, 
 assert.match(activeEventSwitcher, /data-icon="←"/, 'Back-to-event link should include a directional icon for scanability');
 
 const eventDashboard = readFileSync(join(root, 'components/EventDashboard.tsx'), 'utf8');
-assert.match(eventDashboard, /Save event/, 'Event dashboard should allow permitted users to edit event details');
-assert.match(eventDashboard, /Archive event/, 'Event dashboard should expose safe event archival instead of silent deletion');
+assert.match(eventDashboard, /\/settings/, 'Event dashboard should link to event settings');
+assert.match(eventDashboard, /role=PARTNER/, 'Event dashboard should link to partner invitations');
+const eventSettings = readFileSync(join(root, 'components/EventSettings.tsx'), 'utf8');
+assert.match(eventSettings, /Save changes/, 'Event settings should allow permitted users to edit details');
+assert.match(eventSettings, /Archive event/, 'Event settings should expose safe event archival instead of silent deletion');
+assert.match(eventSettings, /apiPatch/, 'Event settings should persist changes');
 assert.match(eventDashboard, /resourceCard/, 'Event dashboard cards should opt into shared card alignment');
 assert.match(eventDashboard, /timeline\/summary|View Timeline/, 'Event dashboard should surface timeline summary and navigation');
 
