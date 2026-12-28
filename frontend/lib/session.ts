@@ -38,6 +38,11 @@ function emitAuthChange(detail: AuthChangeDetail = {}) {
 
 export function saveSession(auth: AuthToken) {
   if (typeof window === "undefined") return;
+  const previousUser = getSessionUser();
+  if (previousUser?.id !== auth.user.id) {
+    clearCachedProjects();
+    clearActiveProjectId();
+  }
   window.localStorage.setItem(TOKEN_KEY, auth.access_token);
   if (auth.refresh_token) window.localStorage.setItem(REFRESH_TOKEN_KEY, auth.refresh_token);
   else window.localStorage.removeItem(REFRESH_TOKEN_KEY);

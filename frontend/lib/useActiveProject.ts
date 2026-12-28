@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ApiError, apiGet } from "./api";
 import { getActiveProjectId, setActiveProjectId, subscribeToActiveProjectChanges } from "./active-project";
-import { cacheProjects } from "./project-cache";
+import { cacheProjects, getCachedProjects } from "./project-cache";
 import { getAccessToken, subscribeToAuthChanges } from "./session";
 import type { Project } from "./types";
 
@@ -34,6 +34,15 @@ export function useActiveProject() {
     }
 
     setState("loading");
+    const cachedProjects = getCachedProjects();
+    if (cachedProjects.length) {
+      const preferredId = getQueryProjectId() || getActiveProjectId();
+      const cachedProject = preferredId
+        ? cachedProjects.find((item) => item.id === preferredId) ?? null
+        : cachedProjects.length === 1 ? cachedProjects[0] : null;
+      setProjects(cachedProjects);
+      setProject(cachedProject);
+    }
     try {
       const nextProjects = await apiGet<Project[]>("/projects", token);
       setProjects(nextProjects);

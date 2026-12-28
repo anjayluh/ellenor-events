@@ -2,6 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { apiPost } from "../lib/api";
+import { cacheProjects, getCachedProjects } from "../lib/project-cache";
 import type { EventType, Project } from "../lib/types";
 
 type ProjectPayload = {
@@ -31,6 +32,7 @@ export function ProjectOnboardingForm({ onCreated }: { onCreated?: (project: Pro
     try {
       const payload: ProjectPayload = { type, title: title.trim(), event_date: eventDate || null };
       const project = await apiPost<Project, ProjectPayload>("/projects", payload);
+      cacheProjects([project, ...getCachedProjects().filter((item) => item.id !== project.id)]);
       setMessage("Event created. You can now add meetings, committee tasks, vendors, and budgets.");
       setTitle("");
       setEventDate("");
