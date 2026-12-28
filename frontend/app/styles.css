@@ -859,7 +859,7 @@ body::before {
 }
 .weddingHero h1 { color: var(--purple); font-size: clamp(2.5rem, 5vw, 5rem); line-height: 1.04; margin: 14px 0 20px; text-wrap: balance; }
 .weddingHeroCopy > p:not(.eyebrow) { color: var(--ink); font-size: clamp(1rem, 1.6vw, 1.24rem); max-width: 46ch; }
-.weddingHeroArt { height: auto; justify-self: center; max-width: 480px; width: 100%; }
+.weddingHeroArt { aspect-ratio: 6 / 5; border: 1px solid var(--border); border-radius: clamp(16px, 2vw, 28px); box-shadow: var(--shadow-2); height: auto; justify-self: center; max-width: 480px; object-fit: cover; width: 100%; }
 .weddingExplore { color: var(--purple); grid-column: 1 / -1; justify-self: center; padding: 10px; text-decoration: underline; text-underline-offset: 4px; }
 .weddingInfo { border-top: 1px solid var(--border); padding: clamp(28px, 5vw, 64px) 0; scroll-margin-top: 80px; }
 .weddingInfo h2 { font-size: clamp(1.8rem, 3vw, 2.75rem); margin: 0 0 24px; }
