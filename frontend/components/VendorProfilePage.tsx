@@ -114,7 +114,7 @@ export function VendorProfilePage() {
           {provider.location ? <p className="vendorLocation">{provider.location}</p> : null}
           <div className="profileStats"><span><strong>{provider.services.length}</strong> services</span><span><strong>{provider.packages.length}</strong> packages</span></div>
         </div>
-        {cover ? <div className="vendorProfileCover"><ProviderImage key={cover.media_url} src={cover.media_url} alt={cover.alt_text || provider.business_name} sizes="(max-width: 760px) 100vw, 40vw" />{cover.caption?.startsWith("AI-generated") ? <span className="providerImageDisclosure">AI-generated editorial illustration</span> : null}</div> : null}
+        {cover ? <div className="vendorProfileCover"><ProviderImage key={cover.media_url} src={cover.media_url} alt={cover.alt_text || provider.business_name} sizes="(max-width: 760px) 100vw, 40vw" /></div> : null}
       </article>
 
       <section className="vendorContactSection">
